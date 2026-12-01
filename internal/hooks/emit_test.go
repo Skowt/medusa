@@ -257,3 +257,51 @@ func TestBuildEventLineStopCountsUnknownTaskTypes(t *testing.T) {
 		t.Errorf("outstanding = %d (present=%v), want 1", got, ok)
 	}
 }
+
+// The Antigravity CLI (Gemini tabs) sends protojson: the session id is
+// conversationId and the tool name sits inside toolCall.
+func TestBuildEventLineReadsAgyPayloads(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	start := decodeLine(t, BuildEventLine("SessionStart", "ws-1",
+		[]byte(`{"conversationId":"414d61bb-e570-4938-8057-44dedc97d6d9","cwd":"/ws","hookEventName":"SessionStart"}`), now))
+	if start["claude_session_id"] != "414d61bb-e570-4938-8057-44dedc97d6d9" || start["cwd"] != "/ws" {
+		t.Errorf("SessionStart line = %v", start)
+	}
+
+	tool := decodeLine(t, BuildEventLine("PreToolUse", "ws-1",
+		[]byte(`{"toolCall":{"args":{"questions":[]},"id":"call_1","name":"ask_question"},"hookEventName":"PreToolUse"}`), now))
+	if tool["tool"] != "ask_question" {
+		t.Errorf("PreToolUse line = %v", tool)
+	}
+	if !IsQuestionTool("ask_question") {
+		t.Error("agy's ask_question is not recognised as a question")
+	}
+}
+
+// agy's Stop reports fullyIdle instead of a background_tasks list. false is
+// followed by another Stop once the work ends, so it reads as one outstanding
+// task; true reads as none; absent stays unknown.
+func TestBuildEventLineStopReadsFullyIdle(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	cases := []struct {
+		payload string
+		want    int64
+		present bool
+	}{
+		{`{"fullyIdle":false,"terminationReason":"NO_TOOL_CALL"}`, 1, true},
+		{`{"fullyIdle":true,"terminationReason":"NO_TOOL_CALL"}`, 0, true},
+		{`{"terminationReason":"NO_TOOL_CALL"}`, 0, false},
+	}
+	for _, c := range cases {
+		line := decodeLine(t, BuildEventLine("Stop", "ws-1", []byte(c.payload), now))
+		got, ok := num(t, line, "outstanding")
+		if ok != c.present || got != c.want {
+			t.Errorf("%s: outstanding = %d (present %v), want %d (present %v)", c.payload, got, ok, c.want, c.present)
+		}
+	}
+	// Only the events that carry an authoritative count read it.
+	tool := decodeLine(t, BuildEventLine("PostToolUse", "ws-1", []byte(`{"fullyIdle":false}`), now))
+	if _, ok := tool["outstanding"]; ok {
+		t.Errorf("PostToolUse carried an outstanding count: %v", tool)
+	}
+}

@@ -56,6 +56,8 @@ func (m *Model) renderAgentTab(i int, tab *Tab, activeIdx int) string {
 		agentStyle = m.styles.AgentScript
 	case tab.Assistant == "codex":
 		agentStyle = m.styles.AgentCodex
+	case tab.Assistant == "gemini":
+		agentStyle = m.styles.AgentGemini
 	case tab.Assistant != "claude":
 		agentStyle = m.styles.AgentTerm
 	}

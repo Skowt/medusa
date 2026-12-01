@@ -430,6 +430,7 @@ func (m *Model) addPlaceholderTab(ws *data.Workspace, info data.TabInfo, detache
 		FrameRendering:           frameRendering,
 		CodexSandbox:             info.CodexSandbox,
 		CodexAuto:                info.CodexAuto,
+		GeminiMode:               info.GeminiMode,
 		ScriptFullCmd:            info.ScriptFullCmd,
 	}
 	wsID := string(ws.ID())

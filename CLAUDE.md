@@ -420,6 +420,121 @@ The Codex New Agent dialog exposes a Starting Mode: Auto adds
 always enabled with `--search`; the selected Codex sandbox is passed through
 with `--sandbox`.
 
+### Gemini tabs (Antigravity CLI)
+
+The "Gemini" assistant runs Google's Antigravity CLI, `agy`
+(`internal/pty/agent_gemini.go`, `internal/config/gemini.go`). It joins the
+same per-profile sticky assistant and `forAssistant` stripping as Codex; its
+one setting is `--mode` (`auto` | `accept-edits` | `plan`, persisted as
+`TabInfo.GeminiMode` and `last_gemini_mode`). Everything below was established
+against agy 1.5.20 by experiment, not from documentation, which says little.
+
+**`--gemini_dir` is the profile boundary.** It is a hidden flag that relocates
+the whole of `~/.gemini`, so each profile gets
+`~/.medusa/profiles/<name>/gemini`, the role `CODEX_HOME` plays for Codex. It is
+passed on every launch, including a resume. (`ANTIGRAVITY_GEMINI_DIR` exists
+too, but agy's subcommands ignore it.)
+
+**The sign-in does not follow `--gemini_dir` on its own.** By default agy keeps
+its Google token in one macOS keychain item (service `gemini`, account
+`antigravity`) and reads it before anything in the dir, so every profile ran as
+whichever account signed in last: a Work tab using a personal account, with no
+sign that anything was wrong. Every launch therefore sets
+**`AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`** (`geminiEnv`), which takes the keychain
+out of agy's auth chain on read and write alike. Its log is how to tell which
+store won: `ChainedAuth: authenticated via keyring` is the leak, `Using
+file-based token storage because AGY_CLI_FORCE_FILE_TOKEN_STORAGE is set` is
+the fix. A single launch without the variable reads the shared item again, so
+`TestEveryGeminiLaunchKeepsTheSignInPerProfile` checks every launch shape,
+resume included. Two consequences:
+
+- **Every profile signs in once**, the Default one included, since its earlier
+  sign-in lives in the keychain item Medusa no longer lets agy read. That item
+  is left alone: it is agy's, and agy outside Medusa still uses it.
+- **Plugin account secrets are a separate store** (keychain service
+  `antigravity.plugins`, `plugin-secrets.json` as the fallback), and whether the
+  variable covers them is unverified.
+
+**A new profile runs agy's onboarding** (colour scheme, terms of service, and
+now the sign-in) once. Medusa deliberately does not pre-accept terms on the
+user's behalf.
+
+**The worktree is pre-trusted** by appending it to `trustedWorkspaces` in
+`<home>/antigravity-cli/settings.json`, a read-modify-write that keeps agy's
+own keys. Without it every fresh worktree opens on a trust prompt.
+
+**Hooks live in `<home>/config/hooks.json`**: a map of *named* hooks, each
+mapping events to handlers. Medusa owns the `medusa` key and nothing else.
+`SessionStart`, `PreInvocation` (stored as `UserPromptSubmit`) and `Stop` take
+a flat handler list; `PreToolUse`/`PostToolUse` take matcher groups. There is
+no hook trust prompt. The payloads are protojson: the id is `conversationId`,
+the tool is `toolCall.name`, and a Stop's `fullyIdle` replaces
+`background_tasks` (`false` reads as one outstanding task, which parks the tab
+in `SubagentWait` until the Stop that follows the background work).
+`UserPromptSubmit` and `Notification` are not agy events at all.
+
+**The shim must print nothing and return at once** (`writeGeminiHookShim`).
+Both properties come from how agy reads a PreToolUse hook, and both fail
+silently in a way that breaks the agent rather than Medusa:
+
+1. **Any stdout is a decision, and `{}` is a denial.** A hook that echoes an
+   empty object blocks every tool call the agent makes.
+2. **A hook that times out blocks the tool call**, so the emitter cannot be
+   allowed to hang agy on a slow or missing socket. The shim hands stdin to a
+   backgrounded emitter through fd 3 and exits 0 immediately.
+
+`TestGeminiHookShimIsSilentAndDoesNotWait` drives a slow, noisy, failing
+stand-in emitter through it.
+
+**Hooks alone cannot see approvals or cancellations.** agy runs no hook while
+its permission prompt is up, and none when the user declines or presses Esc —
+a declined approval would leave the tab spinning until the 3-minute
+reconciler. What does report them is agy's **OSC 7501 terminal status**
+(`ESC ] 7501 ; state=blocked:kind=permission:app=antigravity:msg=<b64> BEL`).
+Three things are needed to receive it:
+
+1. `AGY_CLI_OSC7501=on`, since agy only reports to a terminal that answers its
+   support query and tmux answers none. `AGY_CLI_OSC7501_MESSAGES=brief` keeps
+   command and question text out of the stream.
+2. **tmux drops OSC 7501 on the way to its clients**, so the vterm never sees
+   it. The pane command starts with
+   `tmux pipe-pane -o -O -t "$TMUX_PANE" '<medusa-hook-emit> -osc7501 …'`,
+   which hands the raw pane output to the emitter. It is part of the pane
+   command, not set up by the TUI, so every launch path gets it, `medusa ws new`
+   included. pipe-pane runs in the server's environment, so the session name
+   travels as `-session`.
+3. `hooks.StatusScanner` parses the stream incrementally (reports split across
+   reads, BEL or ST terminators, bounded buffer), and `hooks.StatusEvent` maps
+   it: `blocked` with `permission`/`question` → `PermissionRequest`;
+   `idle`/`done` → `Stop`; `failed` → `StopFailure`. `working` is deliberately
+   dropped — busy is the hooks' job, and a late one would revive a cleared
+   spinner — and so is `blocked:auth`, which agy reports briefly at every
+   launch.
+
+agy also reports `idle` at launch and as each prompt is submitted, just before
+`PreInvocation`. Neither pings: a Stop with nothing busy is no transition, and
+the report carries the time it was *observed*, so one delivered late is older
+than the prompt that followed it. A question arrives on both channels
+(`ask_question` as a PreToolUse, and `blocked:question`); the second is a
+no-op. agy has no automatic reviewer, so `tabAutoReviewer` is false for Gemini
+tabs in every mode. Regression cover: `app_hooks_gemini_test.go`.
+
+**Resume uses agy's conversation id**, learned from SessionStart (which fires
+with the first prompt, not at launch), as `--conversation <id>`, guarded by
+`antigravity-cli/conversations/<id>.db` existing. The first prompt goes to
+`-i`: agy takes no positional prompt. One Ctrl-C cancels a turn, so
+`InterruptCount` is 1.
+
+agy renders inline (no mouse reporting, no persistent alt screen), so a Gemini
+tab is never fullscreen and uses medusa's own scrollback.
+
+A profile's Lobby runs whatever assistant that profile last launched, so a
+Lobby can be a Gemini one. Nothing about it is special-cased: the Lobby has a
+profile, so it gets that profile's `--gemini_dir` and sign-in; its scratch dir
+is trusted like a worktree; and agy reads the Lobby's `AGENTS.md`. Regression
+cover: `TestPrepareAgentBuildsAGeminiLobby`,
+`TestALobbyStartsTheProfilesGeminiAgent`.
+
 ### Workspaces pane ordering
 
 Workspaces and group sections in the dashboard are reorderable by dragging a
@@ -872,7 +987,8 @@ properties are load-bearing:
    `[New conversation]` in its info bar (where `[Review Changes]` would be)
    closes the agent tabs and launches fresh.
 5. **Its instructions are rewritten on every load.** `config.PrepareLobbyDir`
-   writes `CLAUDE.md` and `AGENTS.md` naming the running binary by absolute path
+   writes `CLAUDE.md` and `AGENTS.md` (Codex and agy both read the latter, so a
+   Gemini Lobby needs no `GEMINI.md`) naming the running binary by absolute path
    (a `make run` build is never on the agent's PATH) and the profile. They
    describe how to hand work to `medusa workspace new --profile <p> --prompt`,
    and `medusa project list` (repos from the registry plus recents) exists so

@@ -23,6 +23,7 @@ func (m *Model) updateLaunchAgent(msg messages.LaunchAgent) (*Model, tea.Cmd) {
 		Fullscreen:               msg.Fullscreen,
 		CodexSandbox:             msg.CodexSandbox,
 		CodexAuto:                msg.CodexAuto,
+		GeminiMode:               msg.GeminiMode,
 	})
 }
 

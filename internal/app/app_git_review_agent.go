@@ -11,6 +11,7 @@ import (
 const (
 	claudeLabel = "Claude"
 	codexLabel  = "Codex"
+	geminiLabel = "Gemini"
 )
 
 // reviewAgentProfile describes what the review page may promise about an agent.
@@ -28,8 +29,17 @@ const (
 // same restriction; what Claude Code's own sandbox does to loopback traffic has
 // not been established here, and claiming either way without knowing would be
 // worse than the status quo. Adding it later is a matter of one more case.
+//
+// Gemini is reply-capable for the same reason. agy's terminal sandbox does
+// block the network, but in agy's default Auto mode it reruns a blocked command
+// outside the sandbox on its own (observed with a plain curl), and in Accept
+// Edits mode the reply's curl is an approval prompt the user can see and answer.
 func reviewAgentProfile(cfg *config.Config, ws *data.Workspace, assistant, codexSandbox string) gitreview.AgentProfile {
-	if assistant != assistantCodex {
+	switch assistant {
+	case assistantCodex:
+	case assistantGemini:
+		return gitreview.AgentProfile{Label: geminiLabel, CanReply: true}
+	default:
 		return gitreview.AgentProfile{Label: claudeLabel, CanReply: true}
 	}
 

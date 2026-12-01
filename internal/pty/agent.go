@@ -34,6 +34,8 @@ type AgentOptions struct {
 	// approval review. Web search is always enabled for Codex launches.
 	CodexSandbox string
 	CodexAuto    bool
+	// GeminiMode is agy's --mode (auto, accept-edits, plan) for a Gemini tab.
+	GeminiMode string
 	// InitialPromptFile names a file holding the agent's first prompt. The
 	// command reads it into the positional argument after "--" (so text
 	// starting with a dash is not read as a flag) and deletes it. The prompt
@@ -43,6 +45,11 @@ type AgentOptions struct {
 	// reattach or restart cannot replay it. Command substitution drops
 	// trailing newlines, which a prompt does not miss.
 	InitialPromptFile string
+
+	// statusWatch is the pipe-pane command a Gemini tab runs before agy (see
+	// geminiStatusWatch). PrepareAgent fills it in, since it needs the hooks
+	// socket and the emit binary, which buildAgentCommand does not resolve.
+	statusWatch string
 }
 
 // claudeTerminalEnv tells Claude Code what medusa's terminal can draw, where
@@ -74,6 +81,10 @@ func buildAgentCommand(agentType AgentType, command, sessionName, profileDir str
 		// same role CLAUDE_CONFIG_DIR does, and every Codex flag differs from
 		// Claude's, so the two command lines share nothing below.
 		return buildCodexCommand(command, sessionName, profileDir, opts)
+	}
+	if agentType == AgentGemini {
+		// profileDir is the profile's Gemini home, passed to --gemini_dir.
+		return buildGeminiCommand(command, sessionName, profileDir, opts.statusWatch, opts)
 	}
 	cmd := fmt.Sprintf("MEDUSA_SESSION_NAME=%s %s", shellutil.Quote(sessionName), command)
 	if agentType == AgentClaude && profileDir != "" {
@@ -153,6 +164,7 @@ type AgentType string
 const (
 	AgentClaude AgentType = "claude"
 	AgentCodex  AgentType = "codex"
+	AgentGemini AgentType = "gemini"
 )
 
 // Agent represents a running AI agent instance

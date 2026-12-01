@@ -121,6 +121,10 @@ func TestNewUsageConflictsExitTwo(t *testing.T) {
 		{"x", "--no-agent", "--prompt", "a"},
 		{"x", "--agent", "codex", "--permission-mode", "plan"},
 		{"x", "--agent", "claude", "--sandbox", "read-only"},
+		{"x", "--agent", "gemini", "--sandbox", "read-only"},
+		{"x", "--agent", "gemini", "--permission-mode", "plan"},
+		{"x", "--agent", "codex", "--gemini-mode", "plan"},
+		{"x", "--gemini-mode", "yolo"},
 		{"x", "--agent", "gpt"},
 		{"x", "--permission-mode", "yolo"},
 		{"x", "--fullscreen", "--no-fullscreen"},
@@ -243,7 +247,7 @@ func withFakeAgent(t *testing.T) (tmux.Options, string) {
 	bin := t.TempDir()
 	marker := filepath.Join(bin, "ran")
 	script := fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"$@\" > %q\nexec sleep 60\n", marker)
-	for _, name := range []string{"claude", "codex"} {
+	for _, name := range []string{"claude", "codex", "agy"} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -289,6 +293,38 @@ func TestNewStartsAnAgentWithTheFirstPrompt(t *testing.T) {
 	}
 	if state, _ := tmux.SessionStateFor(res.Agent.TmuxSession, opts); state.Exists {
 		t.Fatal("delete left the agent's tmux session running")
+	}
+}
+
+// A Gemini agent runs agy against the profile's own Gemini home, in the mode
+// asked for, with the first prompt on -i: agy takes no positional prompt.
+func TestNewStartsAGeminiAgent(t *testing.T) {
+	home := cliHome(t)
+	_, marker := withFakeAgent(t)
+	repo := cliRepo(t)
+
+	r := cli(t, "", "ws", "new", "gem", "--repo", repo, "--agent", "gemini", "--gemini-mode", "plan", "--prompt", "-look around", "--json")
+	if r.code != 0 {
+		t.Fatalf("code %d stderr:\n%s", r.code, r.stderr)
+	}
+	res := decode[newResult](t, r)
+	if res.Agent == nil || res.Agent.Assistant != "gemini" || res.Agent.SessionID != "" {
+		t.Fatalf("agent = %+v", res.Agent)
+	}
+	var args string
+	for i := 0; i < 50 && !strings.Contains(args, "look around"); i++ {
+		raw, _ := os.ReadFile(marker)
+		args = string(raw)
+		time.Sleep(100 * time.Millisecond)
+	}
+	geminiDir := "--gemini_dir=" + filepath.Join(home, "profiles", res.Profile, "gemini")
+	for _, want := range []string{geminiDir + "\n", "--mode\nplan\n", "-i\n-look around\n"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("agy arguments lack %q; they were:\n%s", want, args)
+		}
+	}
+	if r := cli(t, "", "ws", "delete", "gem", "--yes"); r.code != 0 {
+		t.Fatalf("delete: %s", r.stderr)
 	}
 }
 

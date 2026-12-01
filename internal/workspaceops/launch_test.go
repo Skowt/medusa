@@ -75,3 +75,23 @@ func TestResolveLaunchOverridesWin(t *testing.T) {
 		t.Fatalf("assistant override on a Codex profile = %+v, want Claude with Claude's saved settings only", claude)
 	}
 }
+
+func TestResolveLaunchGemini(t *testing.T) {
+	ui := savedUI()
+	ui.LastAssistantByProfile["Personal"] = AssistantGemini
+	ui.LastGeminiMode = pty.GeminiModeAcceptEdits
+	got := ResolveLaunch(ui, "Personal", LaunchOverrides{})
+	if want := (Launch{Assistant: AssistantGemini, GeminiMode: pty.GeminiModeAcceptEdits}); got != want {
+		t.Fatalf("ResolveLaunch(Personal) = %+v, want %+v", got, want)
+	}
+	if got := ResolveLaunch(ui, "Personal", LaunchOverrides{GeminiMode: pty.GeminiModePlan}); got.GeminiMode != pty.GeminiModePlan {
+		t.Fatalf("override lost: %+v", got)
+	}
+	// agy's own default is auto, and an unknown stored mode falls back to it.
+	if got := ResolveLaunch(config.UISettings{LastGeminiMode: "yolo"}, "", LaunchOverrides{Assistant: AssistantGemini}); got.GeminiMode != pty.GeminiModeAuto {
+		t.Fatalf("unknown stored mode resolved to %+v", got)
+	}
+	if DefaultAssistant(AssistantGemini) != AssistantGemini {
+		t.Fatal("DefaultAssistant does not know gemini")
+	}
+}

@@ -46,6 +46,7 @@ type Styles struct {
 	// Center pane - Agent indicators
 	AgentClaude lipgloss.Style
 	AgentCodex  lipgloss.Style
+	AgentGemini lipgloss.Style
 	AgentTerm   lipgloss.Style
 	AgentScript lipgloss.Style
 
@@ -192,6 +193,9 @@ func DefaultStyles() Styles {
 
 		AgentCodex: lipgloss.NewStyle().
 			Foreground(ColorCodex),
+
+		AgentGemini: lipgloss.NewStyle().
+			Foreground(ColorGemini),
 
 		AgentTerm: lipgloss.NewStyle().
 			Foreground(ColorForeground),

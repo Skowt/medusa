@@ -11,6 +11,7 @@ import (
 	"github.com/Skowt/medusa/internal/config"
 	"github.com/Skowt/medusa/internal/data"
 	"github.com/Skowt/medusa/internal/messages"
+	appPty "github.com/Skowt/medusa/internal/pty"
 	"github.com/Skowt/medusa/internal/ui/center"
 	"github.com/Skowt/medusa/internal/ui/common"
 	"github.com/Skowt/medusa/internal/ui/dashboard"
@@ -218,8 +219,9 @@ func TestLobbyInfoSaysWhatItIs(t *testing.T) {
 // A Lobby starts its agent the first time it is opened, whatever the "auto
 // start agent" setting says: that setting is about new worktrees, and opening a
 // Lobby is only ever done to talk to its agent.
-func TestOpeningALobbyStartsItsAgent(t *testing.T) {
-	a, cfg := newLobbyTestApp(t, "Work")
+// lobbyLaunch opens the first Lobby and returns the agent launch it starts.
+func lobbyLaunch(t *testing.T, a *App, cfg *config.Config) (*data.Workspace, messages.LaunchAgent) {
+	t.Helper()
 	cfg.UI.AutoStartAgent = false
 	lm := layout.NewManager()
 	lm.SetSidebarHidden(true)
@@ -239,11 +241,34 @@ func TestOpeningALobbyStartsItsAgent(t *testing.T) {
 			continue
 		}
 		if launch, ok := cmd().(messages.LaunchAgent); ok {
-			if launch.Workspace != lobby {
-				t.Fatalf("launched an agent for %v, not the Lobby", launch.Workspace)
-			}
-			return
+			return lobby, launch
 		}
 	}
 	t.Fatal("opening the Lobby did not start its agent")
+	return nil, messages.LaunchAgent{}
+}
+
+func TestOpeningALobbyStartsItsAgent(t *testing.T) {
+	a, cfg := newLobbyTestApp(t, "Work")
+	lobby, launch := lobbyLaunch(t, a, cfg)
+	if launch.Workspace != lobby {
+		t.Fatalf("launched an agent for %v, not the Lobby", launch.Workspace)
+	}
+}
+
+// A Lobby runs whatever its profile last launched, so a profile on Gemini gets
+// an agy Lobby in the remembered mode, and the profile on the workspace is what
+// scopes agy to that profile's own sign-in.
+func TestALobbyStartsTheProfilesGeminiAgent(t *testing.T) {
+	a, cfg := newLobbyTestApp(t, "Work")
+	cfg.UI.LastAssistant = "claude"
+	cfg.UI.RememberAssistant("Work", assistantGemini)
+	cfg.UI.LastGeminiMode = appPty.GeminiModePlan
+	lobby, launch := lobbyLaunch(t, a, cfg)
+	if launch.Assistant != assistantGemini || launch.GeminiMode != appPty.GeminiModePlan {
+		t.Errorf("Lobby launch = %s in %q, want gemini in plan", launch.Assistant, launch.GeminiMode)
+	}
+	if launch.Workspace.Profile != "Work" || launch.Workspace != lobby {
+		t.Errorf("Lobby launch is not scoped to the Work Lobby: %+v", launch.Workspace)
+	}
 }

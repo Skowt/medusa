@@ -5,9 +5,15 @@ import (
 	"time"
 )
 
-// emitPayload is the subset of a Claude Code hook stdin payload the emitter
-// forwards. Everything else (tool_response bodies, transcript paths, …) is
-// deliberately dropped to keep event lines small.
+// emitPayload is the subset of a hook stdin payload the emitter forwards.
+// Everything else (tool_response bodies, transcript paths, …) is deliberately
+// dropped to keep event lines small.
+//
+// Claude Code and Codex name their fields in snake_case. The Antigravity CLI
+// (Gemini tabs) encodes its payloads as protojson, so the same facts arrive in
+// camelCase under different names: conversationId for the session id, the tool
+// name nested in toolCall, and fullyIdle in place of a background_tasks list.
+// Both spellings are read; no payload carries both.
 type emitPayload struct {
 	ToolName        string           `json:"tool_name"`
 	Message         string           `json:"message"`
@@ -16,6 +22,15 @@ type emitPayload struct {
 	AgentType       string           `json:"agent_type"`
 	Cwd             string           `json:"cwd"`
 	BackgroundTasks []backgroundTask `json:"background_tasks"`
+
+	ConversationID string       `json:"conversationId"`
+	ToolCall       toolCallInfo `json:"toolCall"`
+	FullyIdle      bool         `json:"fullyIdle"`
+}
+
+// toolCallInfo is the part of agy's toolCall object the emitter reads.
+type toolCallInfo struct {
+	Name string `json:"name"`
 }
 
 // backgroundTask mirrors one entry of the payload's background_tasks list
@@ -113,11 +128,22 @@ func BuildEventLine(event, session string, stdin []byte, now time.Time) []byte {
 	if err := json.Unmarshal(stdin, &probe); err == nil {
 		_ = json.Unmarshal(stdin, &payload)
 		line.Message = payload.Message
-		line.Tool = payload.ToolName
+		line.Tool = firstNonEmpty(payload.ToolName, payload.ToolCall.Name)
 		line.AgentType = payload.AgentType
 		if event == "SessionStart" {
-			line.ClaudeSessionID = payload.SessionID
+			line.ClaudeSessionID = firstNonEmpty(payload.SessionID, payload.ConversationID)
 			line.Cwd = payload.Cwd
+		}
+		// agy reports whether background work is still running as one flag
+		// rather than a list. A Stop with fullyIdle false is followed by
+		// another Stop once that work ends — agy wakes the agent to report it
+		// — so one outstanding task is an exact stand-in for "not yet".
+		if _, ok := probe["fullyIdle"]; ok && carriesOutstanding(event) {
+			outstanding := 1
+			if payload.FullyIdle {
+				outstanding = 0
+			}
+			line.Outstanding = &outstanding
 		}
 		if _, ok := probe["background_tasks"]; ok && carriesOutstanding(event) {
 			outstanding := 0
@@ -142,4 +168,13 @@ func BuildEventLine(event, session string, stdin []byte, now time.Time) []byte {
 		return nil
 	}
 	return append(buf, '\n')
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, v := range values {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
 }

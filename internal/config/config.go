@@ -41,6 +41,13 @@ func DefaultConfig() (*Config, error) {
 				Command:        "codex",
 				InterruptCount: 1,
 			},
+			// Gemini tabs run Google's Antigravity CLI. One Ctrl-C cancels the
+			// running turn ("Interrupted · What should Antigravity CLI do
+			// instead?"); more at an idle prompt quit it, so one is the count.
+			"gemini": {
+				Command:        "agy",
+				InterruptCount: 1,
+			},
 		},
 	}
 	return cfg, nil

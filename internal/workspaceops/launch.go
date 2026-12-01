@@ -8,6 +8,7 @@ import (
 const (
 	AssistantClaude = "claude"
 	AssistantCodex  = "codex"
+	AssistantGemini = "gemini"
 )
 
 // Launch is how an agent tab starts. Only the fields belonging to Assistant
@@ -21,6 +22,7 @@ type Launch struct {
 	Fullscreen               bool
 	CodexSandbox             string
 	CodexAuto                bool
+	GeminiMode               string
 }
 
 // LaunchOverrides are explicit choices that win over the saved settings. A
@@ -31,6 +33,7 @@ type LaunchOverrides struct {
 	Fullscreen     *bool
 	CodexSandbox   string
 	CodexAuto      *bool
+	GeminiMode     string
 }
 
 // ResolveLaunch builds the launch a tab opens with when nobody is asked: the
@@ -54,6 +57,13 @@ func ResolveLaunch(ui config.UISettings, profile string, o LaunchOverrides) Laun
 		}
 		return l
 	}
+	if l.Assistant == AssistantGemini {
+		l.GeminiMode = DefaultGeminiMode(ui.LastGeminiMode)
+		if o.GeminiMode != "" {
+			l.GeminiMode = o.GeminiMode
+		}
+		return l
+	}
 	l.Isolated = ui.LastIsolated
 	l.AllowUnsandboxedCommands = ui.LastAllowUnsandboxedCommands
 	l.PermissionMode = DefaultPermissionMode(ui.LastPermissionMode)
@@ -71,10 +81,20 @@ func ResolveLaunch(ui config.UISettings, profile string, o LaunchOverrides) Laun
 // unrecognised — a downgrade reading a newer config, a hand-edited file —
 // falls back to Claude rather than to a command that is not there.
 func DefaultAssistant(last string) string {
-	if last == AssistantCodex {
-		return AssistantCodex
+	switch last {
+	case AssistantCodex, AssistantGemini:
+		return last
 	}
 	return AssistantClaude
+}
+
+// DefaultGeminiMode returns a stored agy --mode if agy accepts it, and auto —
+// agy's own default — otherwise.
+func DefaultGeminiMode(last string) string {
+	if pty.IsGeminiMode(last) {
+		return last
+	}
+	return pty.GeminiModeAuto
 }
 
 // DefaultCodexSandbox returns a stored sandbox policy if codex accepts it,

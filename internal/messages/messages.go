@@ -306,6 +306,7 @@ type LaunchAgent struct {
 	Fullscreen               bool   // run Claude's fullscreen renderer (CLAUDE_CODE_NO_FLICKER=1)
 	CodexSandbox             string // codex --sandbox policy
 	CodexAuto                bool   // codex --approve-for-me
+	GeminiMode               string // agy --mode (auto, accept-edits, plan)
 }
 
 // LaunchScript requests running a shell command in a new visible tab

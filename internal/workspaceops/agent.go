@@ -19,7 +19,7 @@ import (
 type StartedAgent struct {
 	Assistant   string
 	SessionName string
-	SessionID   string // Claude's pre-assigned session id; empty for Codex
+	SessionID   string // Claude's pre-assigned session id; empty for Codex and Gemini
 	Tab         data.TabInfo
 }
 
@@ -68,6 +68,9 @@ func (d Deps) StartAgent(ws *data.Workspace, l Launch, prompt string) (StartedAg
 		// Codex mints its own session id and reports it on SessionStart.
 		opts.CodexSandbox = l.CodexSandbox
 		opts.CodexAuto = l.CodexAuto
+	case pty.AgentGemini:
+		// agy mints its own conversation id and reports it on SessionStart.
+		opts.GeminiMode = l.GeminiMode
 	}
 
 	tmuxOpts := tmux.DefaultOptions()
@@ -104,6 +107,7 @@ func (d Deps) StartAgent(ws *data.Workspace, l Launch, prompt string) (StartedAg
 		Fullscreen:               prepared.Fullscreen,
 		CodexSandbox:             opts.CodexSandbox,
 		CodexAuto:                opts.CodexAuto,
+		GeminiMode:               opts.GeminiMode,
 	}
 	ws.OpenTabs = append(ws.OpenTabs, tab)
 	if err := d.Store.Save(ws); err != nil {

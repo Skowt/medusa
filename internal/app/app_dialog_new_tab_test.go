@@ -135,7 +135,7 @@ func TestNewTabLaunchPersistsAndReplays(t *testing.T) {
 // file) must fall back to Claude rather than launching a command that is not
 // there.
 func TestDefaultAssistantFallsBackToClaude(t *testing.T) {
-	for _, in := range []string{"", "gemini", "CODEX"} {
+	for _, in := range []string{"", "cursor", "CODEX", "Gemini"} {
 		if got := workspaceops.DefaultAssistant(in); got != assistantClaude {
 			t.Errorf("workspaceops.DefaultAssistant(%q) = %q, want claude", in, got)
 		}
@@ -177,5 +177,35 @@ func TestStickyAssistantFollowsTheWorkspaceProfile(t *testing.T) {
 	a.handleShowCustomizeTabDialog()
 	if got := a.dialog.SelectValue(); got != assistantClaude {
 		t.Errorf("dialog for Work opened on %q, want claude", got)
+	}
+}
+
+// A Gemini submit carries agy's --mode in slot 1 and nothing of the other
+// assistants', and the mode is remembered for the next tab.
+func TestNewTabLaunchFromDialogGemini(t *testing.T) {
+	a := &App{config: testConfig(t)}
+
+	launch := a.newTabLaunchFromDialog(nil, common.DialogResult{
+		ID:             DialogCustomizeTab,
+		Confirmed:      true,
+		SelectValue:    assistantGemini,
+		Select2Value:   appPty.GeminiModeAcceptEdits,
+		Select3Value:   appPty.CodexSandboxReadOnly, // Codex's slot — absent from this dialog
+		Checkbox3Value: true,                        // Claude's fullscreen box — likewise
+	})
+
+	if launch.Assistant != assistantGemini || launch.GeminiMode != appPty.GeminiModeAcceptEdits {
+		t.Errorf("launch = %+v, want gemini in accept-edits", launch)
+	}
+	if launch.PermissionMode != "" || launch.Fullscreen || launch.Isolated || launch.CodexSandbox != "" || launch.CodexAuto {
+		t.Errorf("another assistant's settings leaked into a Gemini launch: %+v", launch)
+	}
+	if a.config.UI.LastGeminiMode != appPty.GeminiModeAcceptEdits || a.config.UI.LastAssistant != assistantGemini {
+		t.Errorf("choice not remembered: mode %q, assistant %q", a.config.UI.LastGeminiMode, a.config.UI.LastAssistant)
+	}
+
+	replayed := a.lastUsedLaunch(nil, "")
+	if replayed.Assistant != assistantGemini || replayed.GeminiMode != appPty.GeminiModeAcceptEdits {
+		t.Errorf("no-dialog launch = %+v, want the remembered Gemini mode", replayed)
 	}
 }

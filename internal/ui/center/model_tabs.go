@@ -46,7 +46,8 @@ func nextAssistantName(assistant string, tabs []*Tab) string {
 
 // agentTabOptions carries the per-tab launch settings from the New Tab dialog
 // (or a restore) down to the agent. Claude reads the sandbox/permission/
-// fullscreen fields and Codex the three codex ones; each ignores the other's.
+// fullscreen fields, Codex the codex ones and Gemini its mode; each ignores
+// the others'.
 type agentTabOptions struct {
 	Isolated                 bool
 	AllowUnsandboxedCommands bool
@@ -54,6 +55,7 @@ type agentTabOptions struct {
 	Fullscreen               bool
 	CodexSandbox             string
 	CodexAuto                bool
+	GeminiMode               string
 	// LaunchSessionName is not a launch flag. It rides along so a tab restored
 	// by reattaching to a renamed session still knows the name its running
 	// agent sends on its hooks (see data.TabInfo).
@@ -70,6 +72,7 @@ func agentTabOptionsFromTab(tab *Tab) agentTabOptions {
 		Fullscreen:               tab.Fullscreen,
 		CodexSandbox:             tab.CodexSandbox,
 		CodexAuto:                tab.CodexAuto,
+		GeminiMode:               tab.GeminiMode,
 		LaunchSessionName:        tab.LaunchSessionName,
 	}
 }
@@ -83,6 +86,7 @@ func agentTabOptionsFromTabInfo(info data.TabInfo) agentTabOptions {
 		Fullscreen:               info.Fullscreen,
 		CodexSandbox:             info.CodexSandbox,
 		CodexAuto:                info.CodexAuto,
+		GeminiMode:               info.GeminiMode,
 		LaunchSessionName:        info.LaunchSessionName,
 	}
 }
@@ -90,12 +94,18 @@ func agentTabOptionsFromTabInfo(info data.TabInfo) agentTabOptions {
 // forAssistant drops the settings that belong to another assistant, so a tab
 // can never be launched with flags its agent does not take. Fullscreen is the
 // one that matters most: Fullscreen means Claude's renderer plus unconditional
-// mouse forwarding, while Codex is deliberately launched in inline mode.
+// mouse forwarding, while Codex and Gemini render inline.
 func (o agentTabOptions) forAssistant(assistant string) agentTabOptions {
-	if appPty.AgentType(assistant) == appPty.AgentCodex {
+	switch appPty.AgentType(assistant) {
+	case appPty.AgentCodex:
 		return agentTabOptions{
 			CodexSandbox:      o.CodexSandbox,
 			CodexAuto:         o.CodexAuto,
+			LaunchSessionName: o.LaunchSessionName,
+		}
+	case appPty.AgentGemini:
+		return agentTabOptions{
+			GeminiMode:        o.GeminiMode,
 			LaunchSessionName: o.LaunchSessionName,
 		}
 	}
@@ -118,6 +128,7 @@ func (o agentTabOptions) agentOptions() appPty.AgentOptions {
 		Fullscreen:               o.Fullscreen,
 		CodexSandbox:             o.CodexSandbox,
 		CodexAuto:                o.CodexAuto,
+		GeminiMode:               o.GeminiMode,
 	}
 }
 
@@ -208,9 +219,9 @@ func (m *Model) createAgentTabWithSession(assistant string, ws *data.Workspace, 
 				claudeSessionID = appPty.GenerateSessionID()
 				agentOpts.ClaudeSessionID = claudeSessionID
 			}
-		case appPty.AgentCodex:
-			// Codex mints its own session ids, so there is nothing to
-			// pre-assign: a restore resumes the id the SessionStart hook
+		case appPty.AgentCodex, appPty.AgentGemini:
+			// Codex and agy mint their own session ids, so there is nothing
+			// to pre-assign: a restore resumes the id the SessionStart hook
 			// reported, and a fresh tab has none until it does.
 			if claudeSessionID != "" {
 				agentOpts.ClaudeSessionID = claudeSessionID
@@ -320,6 +331,7 @@ func (m *Model) handlePtyTabCreated(msg ptyTabCreateResult) tea.Cmd {
 		FrameRendering:           frameRendering,
 		CodexSandbox:             msg.Options.CodexSandbox,
 		CodexAuto:                msg.Options.CodexAuto,
+		GeminiMode:               msg.Options.GeminiMode,
 		ScriptFullCmd:            msg.ScriptFullCmd,
 	}
 

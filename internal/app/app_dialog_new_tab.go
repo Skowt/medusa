@@ -39,8 +39,11 @@ func (a *App) showNewTabDialogWithCodexValues(assistant, codexMode, codexSandbox
 		return
 	}
 	title := "New Claude Tab"
-	if assistant == assistantCodex {
+	switch assistant {
+	case assistantCodex:
 		title = "New Codex Tab"
+	case assistantGemini:
+		title = "New Gemini Tab"
 	}
 	a.dialog = common.NewInputDialog(DialogCustomizeTab, title, "")
 	a.dialog.SetInputHidden(true)
@@ -48,9 +51,12 @@ func (a *App) showNewTabDialogWithCodexValues(assistant, codexMode, codexSandbox
 	a.dialog.SetSelect("Assistant:", assistantOptions(), assistant)
 	a.dialog.SetSelectNotifiesChange(0)
 
-	if assistant == assistantCodex {
+	switch assistant {
+	case assistantCodex:
 		a.configureCodexTabFields(codexMode, codexSandbox)
-	} else {
+	case assistantGemini:
+		a.configureGeminiTabFields()
+	default:
 		a.configureClaudeTabFields()
 	}
 
@@ -87,6 +93,13 @@ func (a *App) configureCodexTabFields(mode, sandbox string) {
 	a.dialog.SetSelectDisabled(2, mode == "auto")
 }
 
+// configureGeminiTabFields adds the Gemini-only field: agy's --mode. agy's
+// sandbox is a setting it keeps in its own config rather than a launch choice,
+// and it has no fullscreen renderer to pick.
+func (a *App) configureGeminiTabFields() {
+	a.dialog.SetSelect2("Starting Mode:", geminiModeOptions(), workspaceops.DefaultGeminiMode(a.config.UI.LastGeminiMode))
+}
+
 // handleDialogSelectChanged rebuilds the New Tab dialog when its assistant
 // cycler moves. Nothing else uses the notification.
 func (a *App) handleDialogSelectChanged(msg common.DialogSelectChanged) {
@@ -115,13 +128,17 @@ func (a *App) newTabLaunchFromDialog(ws *data.Workspace, result common.DialogRes
 	a.config.UI.RememberAssistant(profile, assistant)
 
 	launch := messages.LaunchAgent{Assistant: assistant, Workspace: ws}
-	if assistant == assistantCodex {
+	switch assistant {
+	case assistantCodex:
 		mode := workspaceops.DefaultCodexStartingMode(result.Select2Value)
 		launch.CodexSandbox = workspaceops.DefaultCodexSandbox(result.Select3Value)
 		launch.CodexAuto = mode == "auto"
 		a.config.UI.LastCodexSandbox = launch.CodexSandbox
 		a.config.UI.LastCodexStartingMode = mode
-	} else {
+	case assistantGemini:
+		launch.GeminiMode = workspaceops.DefaultGeminiMode(result.Select2Value)
+		a.config.UI.LastGeminiMode = launch.GeminiMode
+	default:
 		launch.Isolated = result.CheckboxValue
 		launch.AllowUnsandboxedCommands = result.Checkbox2Value
 		launch.PermissionMode = workspaceops.DefaultPermissionMode(result.Select2Value)
@@ -154,5 +171,6 @@ func (a *App) lastUsedLaunch(ws *data.Workspace, assistant string) messages.Laun
 		Fullscreen:               l.Fullscreen,
 		CodexSandbox:             l.CodexSandbox,
 		CodexAuto:                l.CodexAuto,
+		GeminiMode:               l.GeminiMode,
 	}
 }

@@ -8,7 +8,7 @@ import (
 )
 
 func allSetOptions() agentTabOptions {
-	return agentTabOptions{Isolated: true, AllowUnsandboxedCommands: true, PermissionMode: "plan", Fullscreen: true, CodexSandbox: appPty.CodexSandboxReadOnly, CodexAuto: true}
+	return agentTabOptions{Isolated: true, AllowUnsandboxedCommands: true, PermissionMode: "plan", Fullscreen: true, CodexSandbox: appPty.CodexSandboxReadOnly, CodexAuto: true, GeminiMode: appPty.GeminiModePlan}
 }
 
 func TestOptionsForCodexDropClaudeSettings(t *testing.T) {
@@ -35,8 +35,8 @@ func TestCodexInlineModeUsesMedusaScrollback(t *testing.T) {
 
 func TestOptionsForClaudeDropCodexSettings(t *testing.T) {
 	got := allSetOptions().forAssistant("claude")
-	if got.CodexSandbox != "" || got.CodexAuto {
-		t.Errorf("Codex settings survived: %+v", got)
+	if got.CodexSandbox != "" || got.CodexAuto || got.GeminiMode != "" {
+		t.Errorf("Codex or Gemini settings survived: %+v", got)
 	}
 	if !got.Fullscreen || got.PermissionMode != "plan" || !got.Isolated {
 		t.Errorf("Claude settings were lost: %+v", got)

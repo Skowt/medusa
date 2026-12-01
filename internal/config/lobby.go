@@ -19,7 +19,8 @@ func LobbyDir(profilesRoot, profile string) string {
 }
 
 // lobbyInstructionFiles are the files each assistant reads from its working
-// directory: CLAUDE.md for Claude Code, AGENTS.md for Codex.
+// directory: CLAUDE.md for Claude Code, AGENTS.md for Codex and for Gemini's
+// agy, which reads GEMINI.md or AGENTS.md and so needs no file of its own.
 var lobbyInstructionFiles = []string{"CLAUDE.md", "AGENTS.md"}
 
 // PrepareLobbyDir creates a profile's Lobby directory and writes the

@@ -110,6 +110,8 @@ type Tab struct {
 	// way it was started. Empty for every other assistant.
 	CodexSandbox string
 	CodexAuto    bool
+	// GeminiMode is a Gemini tab's agy --mode, persisted for the same reason.
+	GeminiMode string
 
 	// Script tabs retain the full shell command (env-prefixed) so Restart
 	// can relaunch the same process in a fresh tmux session.

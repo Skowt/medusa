@@ -92,6 +92,8 @@ type TabInfo struct {
 	Fullscreen               bool   `json:"fullscreen,omitempty"` // Claude launched in fullscreen TUI mode.
 	CodexSandbox             string `json:"codex_sandbox,omitempty"`
 	CodexAuto                bool   `json:"codex_auto,omitempty"`
+	// GeminiMode is agy's --mode (auto, accept-edits, plan) for a Gemini tab.
+	GeminiMode string `json:"gemini_mode,omitempty"`
 	// ScriptFullCmd is the env-prefixed shell command for script tabs,
 	// persisted so Restart can rerun the same command after a medusa restart.
 	ScriptFullCmd string `json:"script_full_cmd,omitempty"`

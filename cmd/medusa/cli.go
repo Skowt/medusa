@@ -64,7 +64,7 @@ func usagef(format string, args ...any) error {
 func rootCommand() *command {
 	return &command{
 		name:    "medusa",
-		summary: "Run Claude Code and Codex agents side by side, each in its own git worktree.",
+		summary: "Run Claude Code, Codex and Gemini agents side by side, each in its own git worktree.",
 		usage:   "medusa [command]",
 		long: "With no command, medusa starts the TUI. The commands below work without\n" +
 			"the TUI and are safe to call from scripts; a running TUI picks up their\n" +

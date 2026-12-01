@@ -19,10 +19,11 @@ type UISettings struct {
 	LastPermissionMode           string            // Last selected starting mode (default "auto")
 	LastFullscreen               bool              // Last state of "Fullscreen TUI" checkbox (default on)
 	LastCreateWorktree           bool              // Last state of "Create a git worktree" checkbox in New Workspace (default on)
-	LastAssistant                string            // Assistant the New Tab dialog opens on (claude, codex); fallback for profiles with no entry below
+	LastAssistant                string            // Assistant the New Tab dialog opens on (claude, codex, gemini); fallback for profiles with no entry below
 	LastAssistantByProfile       map[string]string // Assistant last launched under each profile, keyed by profile name
 	LastCodexSandbox             string            // Last codex --sandbox policy
 	LastCodexStartingMode        string            // Last Codex starting mode (default, auto)
+	LastGeminiMode               string            // Last agy --mode for Gemini tabs (auto, accept-edits, plan)
 	LastReviewScope              string            // Scope the review page opens on (working, branch)
 	LastReviewAutoSend           bool              // Last state of the review page's "Send as I comment" toggle
 	LastReviewSplit              bool              // Review page shows diffs side by side rather than unified
@@ -52,6 +53,7 @@ func defaultUISettings() UISettings {
 		LastAssistant:         "claude",
 		LastCodexSandbox:      "workspace-write",
 		LastCodexStartingMode: "auto",
+		LastGeminiMode:        "auto",
 		LastReviewScope:       "working",
 		Theme:                 "gruvbox",
 		TmuxServer:            "",
@@ -91,6 +93,7 @@ func loadUISettings(path string) UISettings {
 			LastAssistantByProfile       map[string]string `json:"last_assistant_by_profile"`
 			LastCodexSandbox             *string           `json:"last_codex_sandbox"`
 			LastCodexStartingMode        *string           `json:"last_codex_starting_mode"`
+			LastGeminiMode               *string           `json:"last_gemini_mode"`
 			LastReviewScope              *string           `json:"last_review_scope"`
 			LastReviewAutoSend           *bool             `json:"last_review_autosend"`
 			LastReviewSplit              *bool             `json:"last_review_split"`
@@ -159,6 +162,9 @@ func loadUISettings(path string) UISettings {
 	}
 	if raw.UI.LastCodexStartingMode != nil && *raw.UI.LastCodexStartingMode != "" {
 		settings.LastCodexStartingMode = *raw.UI.LastCodexStartingMode
+	}
+	if raw.UI.LastGeminiMode != nil && *raw.UI.LastGeminiMode != "" {
+		settings.LastGeminiMode = *raw.UI.LastGeminiMode
 	}
 	if raw.UI.LastReviewScope != nil && *raw.UI.LastReviewScope != "" {
 		settings.LastReviewScope = *raw.UI.LastReviewScope
@@ -249,6 +255,7 @@ func saveUISettings(path string, settings UISettings) error {
 	delete(ui, "last_codex_approval")
 	delete(ui, "last_codex_search")
 	ui["last_codex_starting_mode"] = settings.LastCodexStartingMode
+	ui["last_gemini_mode"] = settings.LastGeminiMode
 	ui["last_review_scope"] = settings.LastReviewScope
 	ui["last_review_autosend"] = settings.LastReviewAutoSend
 	ui["last_review_split"] = settings.LastReviewSplit

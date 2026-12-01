@@ -124,8 +124,8 @@ func prepareCodexHome(codexHome, workspaceRoot, hooksDir, emitBin string) {
 }
 
 // isAgentAssistant reports whether an agent type is a profile-scoped assistant
-// rather than a viewer or script session. Both assistants keep their state
-// under a per-profile directory, so both require a workspace profile.
+// rather than a viewer or script session. Every assistant keeps its state
+// under a per-profile directory, so each requires a workspace profile.
 func isAgentAssistant(agentType AgentType) bool {
-	return agentType == AgentClaude || agentType == AgentCodex
+	return agentType == AgentClaude || agentType == AgentCodex || agentType == AgentGemini
 }

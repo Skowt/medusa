@@ -11,6 +11,7 @@ import (
 const (
 	assistantClaude = workspaceops.AssistantClaude
 	assistantCodex  = workspaceops.AssistantCodex
+	assistantGemini = workspaceops.AssistantGemini
 )
 
 // assistantOptions returns the "Assistant" cycler's choices. Cycling it
@@ -27,6 +28,33 @@ func assistantOptions() []common.SelectOption {
 			Value:       assistantCodex,
 			Label:       "Codex",
 			Description: "OpenAI's Codex CLI. Its first tab in a profile asks you to trust Medusa's activity hooks once.",
+		},
+		{
+			Value:       assistantGemini,
+			Label:       "Gemini",
+			Description: "Google's Antigravity CLI (agy). Its first tab in a profile runs agy's one-time setup and Google sign-in; each profile signs in separately.",
+		},
+	}
+}
+
+// geminiModeOptions returns the Gemini "Starting Mode" choices, the values
+// agy --mode accepts. Descriptions are paraphrased from agy's own.
+func geminiModeOptions() []common.SelectOption {
+	return []common.SelectOption{
+		{
+			Value:       appPty.GeminiModeAuto,
+			Label:       "Auto",
+			Description: "agy's default. Edits and commands it judges safe run without asking; anything riskier asks first.",
+		},
+		{
+			Value:       appPty.GeminiModeAcceptEdits,
+			Label:       "Accept Edits",
+			Description: "File edits are approved automatically; every command asks first.",
+		},
+		{
+			Value:       appPty.GeminiModePlan,
+			Label:       "Plan",
+			Description: "Read-only planning. agy explores and proposes a plan without changing anything.",
 		},
 	}
 }

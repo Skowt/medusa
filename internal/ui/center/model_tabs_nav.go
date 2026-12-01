@@ -153,6 +153,7 @@ func (m *Model) GetTabsInfo() ([]data.TabInfo, int) {
 		fullscreen := tab.Fullscreen
 		codexSandbox := tab.CodexSandbox
 		codexAuto := tab.CodexAuto
+		geminiMode := tab.GeminiMode
 		scriptFullCmd := tab.ScriptFullCmd
 		tab.mu.Unlock()
 		status := "stopped"
@@ -175,6 +176,7 @@ func (m *Model) GetTabsInfo() ([]data.TabInfo, int) {
 			Fullscreen:               fullscreen,
 			CodexSandbox:             codexSandbox,
 			CodexAuto:                codexAuto,
+			GeminiMode:               geminiMode,
 			ScriptFullCmd:            scriptFullCmd,
 		})
 	}
@@ -204,6 +206,7 @@ func (m *Model) GetTabsInfoForWorkspace(wsID string) ([]data.TabInfo, int) {
 		fullscreen := tab.Fullscreen
 		codexSandbox := tab.CodexSandbox
 		codexAuto := tab.CodexAuto
+		geminiMode := tab.GeminiMode
 		scriptFullCmd := tab.ScriptFullCmd
 		tab.mu.Unlock()
 		status := "stopped"
@@ -226,6 +229,7 @@ func (m *Model) GetTabsInfoForWorkspace(wsID string) ([]data.TabInfo, int) {
 			Fullscreen:               fullscreen,
 			CodexSandbox:             codexSandbox,
 			CodexAuto:                codexAuto,
+			GeminiMode:               geminiMode,
 			ScriptFullCmd:            scriptFullCmd,
 		})
 	}

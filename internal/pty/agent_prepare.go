@@ -22,7 +22,7 @@ type PreparedAgent struct {
 }
 
 // PrepareAgent sets up a profile for an agent launch — the profile directory,
-// the pre-trusted worktree, a Codex tab's CODEX_HOME — and builds the command
+// the pre-trusted worktree, a Codex tab's CODEX_HOME, a Gemini tab's home — and builds the command
 // line. It is the part of starting an agent that does not need a terminal.
 func PrepareAgent(cfg *config.Config, ws *data.Workspace, agentType AgentType, sessionName string, opts AgentOptions) (PreparedAgent, error) {
 	if isAgentAssistant(agentType) && ws.Profile == "" {
@@ -59,6 +59,15 @@ func PrepareAgent(cfg *config.Config, ws *data.Workspace, agentType AgentType, s
 	if agentType == AgentCodex && ws.Profile != "" {
 		profileDir = config.CodexHomeDir(cfg.Paths.ProfilesRoot, ws.Profile)
 		prepareCodexHome(profileDir, ws.Root(), cfg.Paths.HooksDir, config.ResolveHookEmitBinary())
+	}
+
+	// A Gemini tab's profileDir is its Gemini home (agy's --gemini_dir), which
+	// carries the worktree trust entry and the activity hooks agy reads.
+	if agentType == AgentGemini && ws.Profile != "" {
+		profileDir = config.GeminiHomeDir(cfg.Paths.ProfilesRoot, ws.Profile)
+		emitBin := config.ResolveHookEmitBinary()
+		prepareGeminiHome(profileDir, ws.Root(), cfg.Paths.HooksDir, emitBin)
+		opts.statusWatch = geminiStatusWatch(emitBin, cfg.Paths.HooksDir, sessionName)
 	}
 
 	// Pre-trust the workspace directory so Claude doesn't prompt

@@ -120,6 +120,9 @@ Some more examples:
 # Use the Work profile and Codex with a read-only sandbox
 medusa ws new spike --profile Work --agent codex --sandbox read-only
 
+# Start a Gemini (Antigravity CLI) agent in plan mode
+medusa ws new explore --agent gemini --gemini-mode plan
+
 # Use the repo's own checkout, and start no agent
 medusa ws new quick --no-worktree --no-agent
 
@@ -161,9 +164,9 @@ was called wrongly (for example an unknown flag, or two flags that conflict).
 
 - `run` scripts from `.medusa/workspaces.json` are not started. In the TUI they
   open as tabs, and the CLI has no tabs to open.
-- A Codex agent started while the TUI is closed cannot be resumed after a
-  restart. Codex reports its session ID through a hook that only the TUI
-  receives. The agent itself runs normally.
+- A Codex or Gemini agent started while the TUI is closed cannot be resumed
+  after a restart. Both report their session ID through a hook that only the
+  TUI receives. The agent itself runs normally.
 
 ## How it works
 
@@ -172,7 +175,7 @@ Each worktree tracks a repo checkout and its metadata. For local workflows, work
 ## Features
 
 - **Parallel agents**: Launch multiple agents within main repo and within worktrees
-- **No wrappers**: Works with Claude Code
+- **No wrappers**: Works with Claude Code, Codex, and Gemini (the Antigravity CLI)
 - **Keyboard + mouse**: Can be operated with just the keyboard or with a mouse
 - **All-in-one tool**: Run agents, view diffs, and access terminal
 

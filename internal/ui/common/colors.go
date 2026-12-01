@@ -42,6 +42,7 @@ var (
 var (
 	ColorClaude = lipgloss.Color("#CC785C")
 	ColorCodex  = lipgloss.Color("#10A37F")
+	ColorGemini = lipgloss.Color("#4796E3")
 )
 
 // GetCurrentTheme returns the currently active theme.
@@ -86,6 +87,8 @@ func AgentColor(agent string) color.Color {
 		return ColorClaude
 	case "codex":
 		return ColorCodex
+	case "gemini":
+		return ColorGemini
 	}
 	return ColorPrimary
 }

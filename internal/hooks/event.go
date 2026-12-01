@@ -75,10 +75,13 @@ type HookEvent struct {
 // ordinary function tool — so the tool name is the only thing that separates a
 // question from a file read. Codex's request_user_input goes through its
 // generic function-tool dispatch with no hook-name override, so it arrives
-// under its own name; Claude Code's is AskUserQuestion.
+// under its own name; Claude Code's is AskUserQuestion. The Antigravity CLI's
+// is ask_question, the lowercased CORTEX_STEP_TYPE_ASK_QUESTION it names its
+// tools after.
 var questionTools = map[string]bool{
 	"AskUserQuestion":    true, // Claude Code
 	"request_user_input": true, // Codex
+	"ask_question":       true, // Antigravity CLI (Gemini tabs)
 }
 
 // IsQuestionTool reports whether a PreToolUse tool_name is a question dialog.
