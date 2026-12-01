@@ -69,3 +69,14 @@ func TestLobbySettingsDefaultOnAndRoundTrip(t *testing.T) {
 		t.Fatal("a stored false did not survive a reload")
 	}
 }
+
+// A bare ticket key says nothing about the work, and the user runs several
+// workspaces at once, so the Lobby names them with a slug after the key.
+func TestLobbyInstructionsNameWorkspacesAfterTheTicket(t *testing.T) {
+	text := LobbyInstructions("Work", "medusa")
+	for _, want := range []string{"ticket key and a short kebab-case slug", "`PE-1234-settings-architecture`"} {
+		if !strings.Contains(strings.Join(strings.Fields(text), " "), want) {
+			t.Errorf("Lobby instructions do not say %q", want)
+		}
+	}
+}
