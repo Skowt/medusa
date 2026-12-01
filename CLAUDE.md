@@ -775,7 +775,7 @@ Pure type declarations; no package may import app/ui code. Split into several fi
 
 Subcommands of `cmd/medusa` run instead of the TUI and are dispatched in
 `main()` before any TUI or logging setup, so they work headlessly:
-`medusa workspace` (alias `ws`) and `medusa skills`. They hang off one command
+`medusa workspace` (alias `ws`), `medusa project` and `medusa skills`. They hang off one command
 tree in `cmd/medusa/cli.go`, which also owns help: `help`, `?`, `-h` and
 `--help` work at every level, and a leaf's flags may come before or after its
 positional arguments (`parseInterspersed` — the flag package alone stops at the
@@ -832,6 +832,60 @@ Regression cover: `cmd/medusa/cli_test.go`, `cmd/medusa/workspace_test.go`
 (including a fake agent on `PATH` and a private tmux server),
 `internal/workspaceops/*_test.go`, `internal/data/filelock_test.go`,
 `internal/hooks/control_test.go`, `internal/app/app_external_control_test.go`.
+
+### The Lobby: an agent without a workspace
+
+Each profile gets a **Lobby**: an agent session pinned above the workspace list,
+for general questions and for handing work off to new workspaces. The dashboard
+lists them under a "Scratchbox" title (a `RowHome` with a `Label`, styled like
+"Workspaces"), one row per profile showing only the profile name. It is on by
+default and turned off in Settings ("Show a Lobby agent for each profile");
+turning it off ends its agents, since a dropped tab only detaches. ``Ctrl-a ` ``
+opens the current profile's Lobby from anywhere and, pressed again, goes back.
+
+It is a real `data.Workspace` (`Runtime: "lobby"`, `ws.IsLobby()`), so tabs,
+tmux sessions, hooks, activity, restore and the monitor all work unchanged. Five
+properties are load-bearing:
+
+1. **It is never in the registry.** `loadLobbies` (`app_lobby.go`) rebuilds one
+   per profile on every load, after the registered workspaces. Only its tabs and
+   activity are read back from the store, under `data.LobbyID(profile)`
+   (`lobby-<profile>`, which no hex workspace ID can collide with), and
+   `NewLobbyWorkspace` sets everything else afresh, so a stale file cannot turn
+   it into something else. `persistSnapshotAllowed` lets those IDs through, and
+   the healer treats them as claimed. Scripts and `medusa workspace list` never
+   see a Lobby.
+2. **It owns no repo, and `UsesWorktree()` says so explicitly.** With no
+   `Repos`, the checkout comparison cannot match, so without the guard delete
+   would `RemoveAll` the Lobby's directory. It runs in
+   `~/.medusa/profiles/<name>/lobby` (`config.LobbyDir`), outside the workspaces
+   root, so the orphan scan never sees it.
+3. **Workspace actions are refused in one place.** `routeLobbyMsg` runs before
+   every handler in `App.update` and refuses rename, group, archive, delete,
+   duplicate, status, note, profile and review messages aimed at a Lobby. The
+   dashboard offers none of them on a `RowLobby`, but the info tab and keyboard
+   shortcuts target the active workspace. `requestGitStatus` skips Lobby roots,
+   since the directory is not a repo.
+4. **It starts its agent when opened, not with medusa.** `handleWorkspaceActivated`
+   auto-launches for a Lobby regardless of "auto start agent", which is about new
+   worktrees. Starting every profile's agent at launch would be wasted processes.
+   `[New conversation]` in its info bar (where `[Review Changes]` would be)
+   closes the agent tabs and launches fresh.
+5. **Its instructions are rewritten on every load.** `config.PrepareLobbyDir`
+   writes `CLAUDE.md` and `AGENTS.md` naming the running binary by absolute path
+   (a `make run` build is never on the agent's PATH) and the profile. They
+   describe how to hand work to `medusa workspace new --profile <p> --prompt`,
+   and `medusa project list` (repos from the registry plus recents) exists so
+   the agent can find a `--repo`. They deliberately do **not** forbid writing code
+   elsewhere: the user may ask the Lobby agent to work in another directory.
+   `TestLobbyInstructionsDoNotForbidWritingCode` guards that.
+
+"Show Lobby agents in the monitor" filters through `App.monitorTabs`, which every
+monitor reader uses, so layout, selection and input agree on the grid.
+
+Regression cover: `internal/app/app_lobby_test.go`, `internal/data/lobby_test.go`,
+`internal/config/lobby_test.go`, `internal/ui/dashboard/dashboard_lobby_test.go`,
+`cmd/medusa/project_list_test.go`.
 
 ### Skill-usage tracking: `internal/skillstats`
 

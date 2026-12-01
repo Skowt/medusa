@@ -103,7 +103,7 @@ func (m *Model) rebuildRows() {
 	hadGroupCursor := false
 	if m.cursor >= 0 && m.cursor < len(m.rows) {
 		switch row := m.rows[m.cursor]; {
-		case row.Type == RowWorkspace && row.Workspace != nil:
+		case (row.Type == RowWorkspace || row.Type == RowLobby) && row.Workspace != nil:
 			prevCursorID = string(row.Workspace.ID())
 		case row.Type == RowSectionHeader && row.IsUserGroup:
 			prevCursorGroup = labelToKey(row.Label)
@@ -111,9 +111,10 @@ func (m *Model) rebuildRows() {
 		}
 	}
 
-	m.rows = []Row{
-		{Type: RowHome},
-	}
+	// Lobbies are pinned above everything else, outside every group: they are
+	// not the user's workspaces, so they neither sort, group nor drag with them.
+	m.rows = m.lobbyRows()
+	m.rows = append(m.rows, Row{Type: RowHome})
 
 	// Separate orphaned and archived workspaces from normal ones
 	var orphans []*data.Workspace
@@ -121,6 +122,9 @@ func (m *Model) rebuildRows() {
 	all := make([]*data.Workspace, 0, len(m.workspaces)+len(m.creatingWorkspaces))
 	existingIDs := make(map[string]bool)
 	for _, ws := range m.workspaces {
+		if ws.IsLobby() {
+			continue
+		}
 		if ws.Archived() {
 			archived = append(archived, ws)
 			continue
@@ -266,7 +270,7 @@ func (m *Model) rebuildRows() {
 	if prevCursorID != "" {
 		found := false
 		for i, row := range m.rows {
-			if row.Type == RowWorkspace && row.Workspace != nil && string(row.Workspace.ID()) == prevCursorID {
+			if (row.Type == RowWorkspace || row.Type == RowLobby) && row.Workspace != nil && string(row.Workspace.ID()) == prevCursorID {
 				m.cursor = i
 				found = true
 				break

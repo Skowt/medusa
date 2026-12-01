@@ -78,6 +78,7 @@ func defaultHelpSections() []HelpSection {
 			Bindings: []HelpBinding{
 				{"h/j/k/l", "Focus pane (←↑↓→)"},
 				{"m", "Toggle monitor"},
+				{"`", "Lobby (again to go back)"},
 				{"K", "Cleanup tmux"},
 				{"?", "This help"},
 			},

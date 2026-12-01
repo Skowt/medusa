@@ -19,12 +19,19 @@ func (m *Model) renderRow(row Row, selected bool) string {
 			contentWidth = 1
 		}
 		style := lipgloss.NewStyle().Foreground(common.ColorMuted)
-		title := style.Render(" Workspaces")
+		label := row.Label
+		if label == "" {
+			label = "Workspaces"
+		}
+		title := style.Render(" " + label)
 		sep := lipgloss.NewStyle().Foreground(common.ColorSurface2).Render(strings.Repeat("─", contentWidth))
 		return title + "\n" + sep
 
 	case RowWorkspace:
 		return m.renderWorkspaceRow(row, selected)
+
+	case RowLobby:
+		return m.renderLobbyRow(row, selected)
 
 	case RowCreate:
 		style := m.styles.CreateButton

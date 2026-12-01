@@ -274,6 +274,7 @@ const (
 	actionBarCopyDir
 	actionBarOpenIDE
 	actionBarReviewChanges
+	actionBarLobbyNewConversation
 )
 
 type copyTarget int

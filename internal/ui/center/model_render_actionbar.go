@@ -40,6 +40,9 @@ func (m *Model) renderInfoBar(width int) string {
 	}
 
 	ws := m.workspace
+	if ws.IsLobby() {
+		return m.renderLobbyInfoBar(width)
+	}
 
 	// Styles
 	mutedStyle := lipgloss.NewStyle().Foreground(common.ColorMuted)
@@ -213,7 +216,14 @@ func (m *Model) actionBarCommand(kind actionBarButtonKind) tea.Cmd {
 		return func() tea.Msg {
 			return messages.ActionBarOpenIDE{WorkspaceRoot: ws.Root()}
 		}
+	case actionBarLobbyNewConversation:
+		return func() tea.Msg {
+			return messages.LobbyNewConversation{WorkspaceID: string(ws.ID())}
+		}
 	case actionBarReviewChanges:
+		if ws.IsLobby() {
+			return nil
+		}
 		// The agent tab is resolved here rather than in the app: which tab is
 		// active is the center pane's own state, and a review belongs to the
 		// agent whose changes it describes.

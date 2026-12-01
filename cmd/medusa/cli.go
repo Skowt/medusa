@@ -74,7 +74,7 @@ func rootCommand() *command {
 			"medusa workspace new fix-login --prompt \"Fix the login redirect\"",
 			"medusa ws list --json | jq -r '.[].name'",
 		},
-		children: []*command{workspaceCommand(), skillsCommand()},
+		children: []*command{workspaceCommand(), projectCommand(), skillsCommand()},
 	}
 }
 

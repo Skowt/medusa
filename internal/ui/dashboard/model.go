@@ -26,13 +26,14 @@ const (
 	RowSpacer
 	RowSectionHeader // section header (user group, archived, orphans)
 	RowNewGroup      // "+ New group" drop target, only present while a workspace is being dragged
+	RowLobby         // a profile's Lobby, pinned above the workspace list
 )
 
 // Row represents a single row in the dashboard
 type Row struct {
 	Type        RowType
 	Workspace   *data.Workspace
-	Label       string // for RowSectionHeader: group label, or "archived" / "archived-footer" / "orphans"
+	Label       string // for RowSectionHeader: group label, or "archived" / "archived-footer" / "orphans"; for RowHome: the title, "Workspaces" when empty
 	IsUserGroup bool   // true for user-defined group headers (interactive)
 	Collapsed   bool   // only meaningful when IsUserGroup && Type == RowSectionHeader
 	MemberCount int    // number of hidden children when Collapsed; 0 otherwise
@@ -170,7 +171,7 @@ func (m *Model) selectedWorkspaceID() string {
 		return ""
 	}
 	row := m.rows[m.cursor]
-	if row.Type == RowWorkspace && row.Workspace != nil {
+	if (row.Type == RowWorkspace || row.Type == RowLobby) && row.Workspace != nil {
 		return string(row.Workspace.ID())
 	}
 	return ""

@@ -16,7 +16,7 @@ import (
 // (under mutex) so cache-hit results flowing through requestGitStatusCached
 // don't interfere.
 func (a *App) requestGitStatus(root string) tea.Cmd {
-	if root == "" {
+	if root == "" || a.isLobbyRoot(root) {
 		return nil
 	}
 	a.gitStatusInFlightMu.Lock()

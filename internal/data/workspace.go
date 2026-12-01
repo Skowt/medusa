@@ -14,6 +14,9 @@ const (
 	// repo's own checkout instead of a worktree of its own. Nothing was created
 	// on disk for it, so nothing may be deleted for it either.
 	RuntimeLocalCheckout = "local-checkout"
+	// RuntimeLobby marks a profile's Lobby: an agent session with no repo,
+	// built by medusa itself rather than created by the user. See lobby.go.
+	RuntimeLobby = "lobby"
 )
 
 // OrphanType identifies why a workspace is orphaned.
@@ -286,8 +289,13 @@ func (w Workspace) IsPrimaryCheckout() bool {
 // UsesWorktree reports whether this workspace has a git worktree of its own,
 // as opposed to pointing straight at the source repo's checkout. The paths are
 // the truth here rather than Runtime, so a workspace written before the
-// runtime tag existed still answers correctly.
+// runtime tag existed still answers correctly. A Lobby is the one exception:
+// it has no repo to compare against, and the directory it runs in belongs to
+// the profile, so nothing may ever treat it as a worktree medusa can remove.
 func (w Workspace) UsesWorktree() bool {
+	if w.IsLobby() {
+		return false
+	}
 	return len(w.Worktrees) > 0 && !w.IsPrimaryCheckout()
 }
 

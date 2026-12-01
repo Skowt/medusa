@@ -23,6 +23,7 @@ func (a *App) handleShowSettingsDialog() {
 		a.config.UI.IDEAlwaysOpen,
 	)
 	a.settingsDialog.SetIDEName(ide.NameForPath(a.config.UI.IDE))
+	a.settingsDialog.SetLobby(a.config.UI.LobbyEnabled, a.config.UI.LobbyInMonitor)
 	a.settingsDialog.SetSize(a.width, a.height)
 	a.settingsDialog.SetShowKeymapHints(a.config.UI.ShowKeymapHints)
 
@@ -191,6 +192,8 @@ func (a *App) handleSettingsResult(msg common.SettingsResult) tea.Cmd {
 
 		tmuxPersistenceChanged := a.config.UI.TmuxPersistence != msg.TmuxPersistence
 		a.config.UI.TmuxPersistence = msg.TmuxPersistence
+
+		sidebarCmds = append(sidebarCmds, a.applyLobbySettings(msg.LobbyEnabled, msg.LobbyInMonitor)...)
 
 		if err := a.config.SaveUISettings(); err != nil {
 			return a.toast.ShowWarning("Failed to save settings")

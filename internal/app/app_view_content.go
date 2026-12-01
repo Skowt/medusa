@@ -76,6 +76,9 @@ func (a *App) goHome() {
 // renderWorkspaceInfo renders information about the active workspace (for center pane and Info tab)
 func (a *App) renderWorkspaceInfo() string {
 	ws := a.activeWorkspace
+	if ws != nil && ws.IsLobby() {
+		return renderLobbyInfo(ws)
+	}
 
 	label := lipgloss.NewStyle().Foreground(common.ColorMuted)
 	value := lipgloss.NewStyle().Foreground(common.ColorForeground)

@@ -190,7 +190,7 @@ type monitorProjectFilter struct {
 }
 
 func (a *App) monitorProjectFilters() []monitorProjectFilter {
-	tabs := a.center.MonitorTabs()
+	tabs := a.monitorTabs()
 	seen := make(map[string]bool)
 	filters := make([]monitorProjectFilter, 0, len(tabs))
 	for _, tab := range tabs {
@@ -328,7 +328,7 @@ func headerButtonHit(stripped, label string, x int) bool {
 }
 
 func (a *App) selectMonitorTile(paneX, paneY int) (int, bool) {
-	tabs := a.filterMonitorTabs(a.center.MonitorTabs())
+	tabs := a.filterMonitorTabs(a.monitorTabs())
 	count := len(tabs)
 	if count == 0 {
 		return -1, false
@@ -391,6 +391,9 @@ func (a *App) selectMonitorTile(paneX, paneY int) (int, bool) {
 func monitorProjectName(ws *data.Workspace) string {
 	if ws == nil {
 		return "unknown"
+	}
+	if ws.IsLobby() {
+		return "Lobby"
 	}
 	if repo := ws.PrimaryRepo(); repo.Path != "" {
 		return repo.Name

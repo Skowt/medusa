@@ -17,6 +17,7 @@ import (
 
 // loadWorkspaces loads all workspaces from the store and applies profiles from the registry.
 func (a *App) loadWorkspaces() tea.Cmd {
+	plan := a.lobbyPlan()
 	return func() tea.Msg {
 		entries, err := a.registry.ListWorkspaces()
 		if err != nil {
@@ -24,9 +25,14 @@ func (a *App) loadWorkspaces() tea.Cmd {
 			return messages.WorkspacesLoaded{Err: err}
 		}
 
-		claimed := make(map[data.WorkspaceID]bool, len(entries))
+		claimed := make(map[data.WorkspaceID]bool, len(entries)+len(plan.profiles))
 		for _, entry := range entries {
 			claimed[data.WorkspaceID(entry.ID)] = true
+		}
+		// A Lobby's saved state is in the store too, but no registry entry may
+		// ever be healed onto it.
+		for _, profile := range plan.profiles {
+			claimed[data.LobbyID(profile)] = true
 		}
 		healer := newRegistryHealer(a.workspaces, claimed)
 
@@ -94,6 +100,10 @@ func (a *App) loadWorkspaces() tea.Cmd {
 			ws.Profile = entry.Profile
 			workspaces = append(workspaces, ws)
 		}
+
+		// Lobbies go last, after every registered workspace, so the fallback
+		// startup workspace is still the user's own first workspace.
+		workspaces = append(workspaces, loadLobbies(a.workspaces, plan)...)
 
 		// Phase A: detect metadata orphans (worktree directory missing on disk)
 		for _, ws := range workspaces {

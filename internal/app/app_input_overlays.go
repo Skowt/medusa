@@ -140,3 +140,36 @@ func (a *App) routeOverlayInput(msg tea.Msg, cmds *[]tea.Cmd) bool {
 
 	return false
 }
+
+// routeHelpOverlayInput gives the help overlay the input it owns while it is
+// showing: keys, the wheel, and left clicks (a click outside it closes it).
+// handled is false for anything else, which carries on through normal routing.
+func (a *App) routeHelpOverlayInput(msg tea.Msg) (tea.Cmd, bool) {
+	if !a.helpOverlay.Visible() {
+		return nil, false
+	}
+	switch msg := msg.(type) {
+	case tea.KeyPressMsg:
+		var cmd tea.Cmd
+		a.helpOverlay, _, cmd = a.helpOverlay.Update(msg)
+		return cmd, true
+	case tea.MouseWheelMsg:
+		a.helpOverlay, _, _ = a.helpOverlay.Update(msg)
+		return nil, true
+	case tea.MouseClickMsg:
+		if msg.Button != tea.MouseLeft {
+			return nil, false
+		}
+		// First check if clicking on a link inside the dialog
+		var cmd tea.Cmd
+		a.helpOverlay, _, cmd = a.helpOverlay.Update(msg)
+		if cmd != nil {
+			return cmd, true
+		}
+		if !a.helpOverlay.ContainsClick(msg.X, msg.Y) {
+			a.helpOverlay.Hide()
+		}
+		return nil, true
+	}
+	return nil, false
+}

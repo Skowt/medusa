@@ -34,6 +34,8 @@ func (s *SettingsDialog) build() *LineBuilder {
 		soundLabel = s.notificationSound
 	}
 	s.appendLink(b, settingsItemNotificationSound, muted, "[Notification sound: "+soundLabel+"]")
+	s.appendCheckbox(b, settingsItemLobby, s.lobbyEnabled, "Show a Lobby agent for each profile")
+	s.appendCheckbox(b, settingsItemLobbyInMonitor, s.lobbyInMonitor, "Show Lobby agents in the monitor")
 	b.Blank()
 
 	// ── Tmux ─────────────────────────────────────────────────

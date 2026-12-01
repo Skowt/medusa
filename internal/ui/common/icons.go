@@ -37,6 +37,7 @@ var Icons = struct {
 	File      string
 	Git       string
 	Home      string
+	Lobby     string
 	DirOpen   string
 	DirClosed string
 
@@ -81,6 +82,7 @@ var Icons = struct {
 	File:      "·",
 	Git:       "*",
 	Home:      "~",
+	Lobby:     "⌂",
 	DirOpen:   "▼",
 	DirClosed: "▶",
 

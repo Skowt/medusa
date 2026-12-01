@@ -37,6 +37,8 @@ type UISettings struct {
 	IDEAlwaysOpen                bool            // Open the remembered IDE straight away instead of showing the picker
 	CollapsedGroups              map[string]bool // Dashboard group collapse state, keyed by group label ("" = Ungrouped)
 	GroupOrder                   []string        // Dashboard group display order, keyed by group label ("" = Ungrouped); labels absent from it fall back to alphabetical
+	LobbyEnabled                 bool            // Show a Lobby agent for each profile (default on)
+	LobbyInMonitor               bool            // Show Lobby agents as tiles in the monitor grid (default on)
 }
 
 func defaultUISettings() UISettings {
@@ -59,6 +61,8 @@ func defaultUISettings() UISettings {
 		NotificationSound:     "",
 		CollapsedGroups:       nil,
 		GroupOrder:            nil,
+		LobbyEnabled:          true,
+		LobbyInMonitor:        true,
 	}
 }
 
@@ -101,6 +105,8 @@ func loadUISettings(path string) UISettings {
 			IDEAlwaysOpen                *bool             `json:"ide_always_open"`
 			CollapsedGroups              map[string]bool   `json:"collapsed_groups"`
 			GroupOrder                   []string          `json:"group_order"`
+			LobbyEnabled                 *bool             `json:"lobby_enabled"`
+			LobbyInMonitor               *bool             `json:"lobby_in_monitor"`
 		} `json:"ui"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
@@ -198,6 +204,12 @@ func loadUISettings(path string) UISettings {
 	if raw.UI.GroupOrder != nil {
 		settings.GroupOrder = raw.UI.GroupOrder
 	}
+	if raw.UI.LobbyEnabled != nil {
+		settings.LobbyEnabled = *raw.UI.LobbyEnabled
+	}
+	if raw.UI.LobbyInMonitor != nil {
+		settings.LobbyInMonitor = *raw.UI.LobbyInMonitor
+	}
 	return settings
 }
 
@@ -252,6 +264,8 @@ func saveUISettings(path string, settings UISettings) error {
 	delete(ui, "compound_approve")
 	ui["collapsed_groups"] = settings.CollapsedGroups
 	ui["group_order"] = settings.GroupOrder
+	ui["lobby_enabled"] = settings.LobbyEnabled
+	ui["lobby_in_monitor"] = settings.LobbyInMonitor
 	payload["ui"] = ui
 
 	data, err := json.MarshalIndent(payload, "", "  ")

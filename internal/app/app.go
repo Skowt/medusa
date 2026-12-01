@@ -107,6 +107,7 @@ type App struct {
 	stayHome            bool // set by goHome: no reload may auto-activate a workspace
 	monitorMode         bool
 	monitorFilter       string
+	lobbyReturnID       string // workspace to go back to when the Lobby hotkey is pressed again
 	monitorLayoutKey    string
 	monitorCanvas       *compositor.Canvas
 

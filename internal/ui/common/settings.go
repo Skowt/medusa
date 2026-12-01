@@ -17,6 +17,8 @@ type SettingsResult struct {
 	NotificationSound string
 	TmuxPersistence   bool
 	IDEAlwaysOpen     bool
+	LobbyEnabled      bool
+	LobbyInMonitor    bool
 }
 
 // TriggerUpgradeRequest is sent when the user clicks "Install update" in settings.
@@ -36,6 +38,8 @@ const (
 	settingsItemHideTerminal
 	settingsItemIDEAlwaysOpen
 	settingsItemNotificationSound
+	settingsItemLobby
+	settingsItemLobbyInMonitor
 	settingsItemAutoStart // Tmux section
 	settingsItemTmuxPersistence
 	settingsItemManageProfiles
@@ -65,6 +69,8 @@ type SettingsDialog struct {
 	notificationSound string
 	tmuxPersistence   bool
 	ideAlwaysOpen     bool
+	lobbyEnabled      bool
+	lobbyInMonitor    bool
 	// ideName is the remembered IDE's display name, used to name the choice
 	// the checkbox commits to. Empty until an IDE has been picked once.
 	ideName string
@@ -117,6 +123,12 @@ func (s *SettingsDialog) Cursor() *tea.Cursor               { return nil }
 func (s *SettingsDialog) SetTheme(theme ThemeID)            { s.theme = theme }
 func (s *SettingsDialog) SetNotificationSound(sound string) { s.notificationSound = sound }
 func (s *SettingsDialog) SetIDEName(name string)            { s.ideName = name }
+
+// SetLobby sets the Lobby checkboxes. They are set here rather than through
+// NewSettingsDialog, whose argument list is long enough already.
+func (s *SettingsDialog) SetLobby(enabled, inMonitor bool) {
+	s.lobbyEnabled, s.lobbyInMonitor = enabled, inMonitor
+}
 
 // SetUpdateInfo sets version information for the updates section.
 func (s *SettingsDialog) SetUpdateInfo(current, latest string, available bool) {
@@ -205,6 +217,14 @@ func (s *SettingsDialog) handleSelect() (*SettingsDialog, tea.Cmd) {
 		s.autoStartAgent = !s.autoStartAgent
 		return s, nil
 
+	case settingsItemLobby:
+		s.lobbyEnabled = !s.lobbyEnabled
+		return s, nil
+
+	case settingsItemLobbyInMonitor:
+		s.lobbyInMonitor = !s.lobbyInMonitor
+		return s, nil
+
 	case settingsItemManageProfiles:
 		s.visible = false
 		return s, func() tea.Msg { return ShowProfileManager{} }
@@ -239,6 +259,8 @@ func (s *SettingsDialog) handleSelect() (*SettingsDialog, tea.Cmd) {
 				NotificationSound: s.notificationSound,
 				TmuxPersistence:   s.tmuxPersistence,
 				IDEAlwaysOpen:     s.ideAlwaysOpen,
+				LobbyEnabled:      s.lobbyEnabled,
+				LobbyInMonitor:    s.lobbyInMonitor,
 			}
 		}
 

@@ -274,6 +274,9 @@ func (m *Model) previewCurrentRow() tea.Cmd {
 				Workspace: row.Workspace,
 			}
 		}
+	case RowLobby:
+		ws := row.Workspace
+		return func() tea.Msg { return messages.WorkspacePreviewed{Workspace: ws} }
 	case RowCreate:
 		return func() tea.Msg { return messages.ShowWelcome{} }
 	}
@@ -321,6 +324,11 @@ func (m *Model) activateRow(viaClick bool) tea.Cmd {
 				Workspace: ws,
 				ViaClick:  viaClick,
 			}
+		}
+	case RowLobby:
+		ws := row.Workspace
+		return func() tea.Msg {
+			return messages.WorkspaceActivated{Workspace: ws, ViaClick: viaClick}
 		}
 	case RowCreate:
 		return func() tea.Msg {

@@ -79,7 +79,7 @@ func (m *Model) ClearActiveWorkspace() {
 // workspace ID.
 func (m *Model) moveCursorToWorkspace(id string) {
 	for i, row := range m.rows {
-		if row.Type == RowWorkspace && row.Workspace != nil && string(row.Workspace.ID()) == id {
+		if (row.Type == RowWorkspace || row.Type == RowLobby) && row.Workspace != nil && string(row.Workspace.ID()) == id {
 			m.cursor = i
 			return
 		}

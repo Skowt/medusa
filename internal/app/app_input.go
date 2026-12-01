@@ -43,6 +43,12 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 
+	// Lobby messages, and the workspace actions a Lobby refuses, are settled
+	// ahead of every handler, so no path to those actions can reach one.
+	if cmd, handled := a.routeLobbyMsg(msg); handled {
+		return a, a.safeCmd(cmd)
+	}
+
 	// Dialog messages first: a result arrives after the dialog hid itself, and
 	// a select change arrives while it is still open (see routeDialogMsg).
 	if model, cmd, handled := a.routeDialogMsg(msg); handled {
@@ -50,30 +56,8 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	// Handle help overlay input (highest priority when visible)
-	if a.helpOverlay.Visible() {
-		switch msg := msg.(type) {
-		case tea.KeyPressMsg:
-			var cmd tea.Cmd
-			a.helpOverlay, _, cmd = a.helpOverlay.Update(msg)
-			return a, a.safeCmd(cmd)
-		case tea.MouseWheelMsg:
-			a.helpOverlay, _, _ = a.helpOverlay.Update(msg)
-			return a, nil
-		case tea.MouseClickMsg:
-			if msg.Button == tea.MouseLeft {
-				// First check if clicking on a link inside the dialog
-				var cmd tea.Cmd
-				a.helpOverlay, _, cmd = a.helpOverlay.Update(msg)
-				if cmd != nil {
-					return a, a.safeCmd(cmd)
-				}
-				// Close if clicking outside the dialog
-				if !a.helpOverlay.ContainsClick(msg.X, msg.Y) {
-					a.helpOverlay.Hide()
-				}
-				return a, nil
-			}
-		}
+	if cmd, handled := a.routeHelpOverlayInput(msg); handled {
+		return a, a.safeCmd(cmd)
 	}
 
 	// Allow clicking to dismiss error overlays
@@ -151,7 +135,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.PasteMsg:
 		// Handle paste in monitor mode - forward to selected tile
 		if a.monitorMode && a.focusedPane == messages.PaneMonitor {
-			tabs := a.filterMonitorTabs(a.center.MonitorTabs())
+			tabs := a.filterMonitorTabs(a.monitorTabs())
 			if len(tabs) > 0 {
 				idx := a.center.MonitorSelectedIndex(len(tabs))
 				if cmd := a.center.HandleMonitorInput(tabs[idx].ID, msg); cmd != nil {

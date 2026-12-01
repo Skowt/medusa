@@ -177,7 +177,7 @@ func (a *App) handleWorkspaceActivated(msg messages.WorkspaceActivated) []tea.Cm
 
 	// Refresh git status and set up file watching (skip when sidebar is hidden
 	// or the workspace is archived — archived workspaces don't change on disk).
-	if msg.Workspace != nil && !a.layout.SidebarHidden() && !msg.Workspace.Archived() {
+	if msg.Workspace != nil && !a.layout.SidebarHidden() && !msg.Workspace.Archived() && !msg.Workspace.IsLobby() {
 		cmds = append(cmds, a.requestGitStatus(msg.Workspace.PrimaryWorktreeRoot()))
 		if a.fileWatcher != nil {
 			_ = a.fileWatcher.Watch(msg.Workspace.PrimaryWorktreeRoot())
@@ -194,6 +194,10 @@ func (a *App) handleWorkspaceActivated(msg messages.WorkspaceActivated) []tea.Cm
 		a.pendingAgentLaunch = ""
 		autoLaunch = true
 	} else if a.config.UI.AutoStartAgent && msg.Workspace != nil {
+		autoLaunch = true
+	} else if msg.Workspace != nil && msg.Workspace.IsLobby() {
+		// A Lobby is only ever opened to talk to its agent, and it starts
+		// one the first time it is opened rather than with medusa.
 		autoLaunch = true
 	}
 	if autoLaunch {

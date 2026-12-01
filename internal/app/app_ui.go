@@ -91,7 +91,7 @@ func (a *App) exitPrefix() {
 func (a *App) handlePrefixCommand(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 	// Helper to move monitor selection
 	moveMonitorTile := func(dx, dy int) {
-		tabs := a.center.MonitorTabs()
+		tabs := a.monitorTabs()
 		if len(tabs) == 0 {
 			return
 		}
@@ -251,6 +251,9 @@ func (a *App) handlePrefixCommand(msg tea.KeyPressMsg) (bool, tea.Cmd) {
 	// Global commands
 	case key.Matches(msg, a.keymap.Monitor):
 		return true, a.toggleMonitorMode()
+
+	case key.Matches(msg, a.keymap.Lobby):
+		return true, a.handleToggleLobby()
 
 	case key.Matches(msg, a.keymap.Help):
 		a.helpOverlay.SetSize(a.width, a.height)

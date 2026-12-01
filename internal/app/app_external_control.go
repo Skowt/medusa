@@ -125,7 +125,9 @@ func (a *App) clearExternalClosing(loaded []*data.Workspace) []tea.Cmd {
 // metadata with nothing pointing at it. An unreadable registry allows the
 // save: losing tab state to a read error is the worse outcome.
 func persistSnapshotAllowed(registry *data.Registry, id data.WorkspaceID) bool {
-	if registry == nil {
+	// A Lobby is never in the registry; its tabs are saved under an ID that
+	// only the profile decides.
+	if registry == nil || data.IsLobbyID(id) {
 		return true
 	}
 	ok, err := registry.Has(string(id))
