@@ -145,3 +145,113 @@ func TestDefaultModeWheelScrollsMedusaScrollback(t *testing.T) {
 			got, live[len(live)-1])
 	}
 }
+
+// syncRewriteStub reproduces Antigravity CLI's rendering pattern:
+//  1. Initial stale lines written before a full redraw.
+//  2. CSI 2J + CSI 3J + CSI H followed by a DEC 2026 synchronized full
+//     transcript rewrite (as agy emits on Ctrl+O expand/collapse and resize).
+//  3. Incremental streaming lines wrapped in DEC 2026 synchronized output
+//     (which causes tmux to repaint the attached client in place instead of
+//     scrolling it).
+const syncRewriteStub = `#!/usr/bin/env python3
+import sys, time
+time.sleep(1.5)
+for i in range(60):
+    sys.stdout.write("STALE%04d old history line\n" % i)
+sys.stdout.flush()
+time.sleep(0.3)
+sys.stdout.write("\x1b[2J\x1b[3J\x1b[H\x1b[?2026h")
+for i in range(120):
+    sys.stdout.write("L%04d rewritten history line\n" % i)
+sys.stdout.write("\x1b[?2026l")
+sys.stdout.flush()
+time.sleep(0.2)
+for i in range(120, 160):
+    sys.stdout.write("\x1b[?2026hL%04d streamed sync line\n\x1b[?2026l" % i)
+    sys.stdout.flush()
+    time.sleep(0.01)
+while True:
+    time.sleep(1)
+`
+
+func TestSyncAndClearScrollbackRewriteScrollsCleanHistory(t *testing.T) {
+	skipIfNoGit(t)
+	skipIfNoTmux(t)
+
+	home := t.TempDir()
+	repo := initRepo(t)
+	writeRegistry(t, home, repo)
+	writeConfig(t, home, true)
+	binDir := writeStubClaude(t, home, syncRewriteStub)
+	server := fmt.Sprintf("medusa-e2e-sync-%d", time.Now().UnixNano())
+	opts := tmux.Options{ServerName: server, ConfigPath: "/dev/null"}
+	defer killTmuxServer(t, server)
+
+	session, cleanup, err := StartPTYSession(PTYOptions{
+		Home:   home,
+		Env:    sessionEnv(binDir, server),
+		Width:  160,
+		Height: 45,
+	})
+	if err != nil {
+		t.Fatalf("start session: %v", err)
+	}
+	defer cleanup()
+
+	waitForUIContains(t, session, filepath.Base(repo), persistenceTimeout)
+	activatePrimaryWorkspace(t, session)
+	waitForUIContains(t, session, "Branch:", persistenceTimeout)
+	createAgentTab(t, session)
+	waitForUIContains(t, session, "L0159", persistenceTimeout)
+	waitForSessionTypes(t, opts, map[string]bool{"agent": true}, persistenceTimeout)
+	time.Sleep(500 * time.Millisecond)
+
+	live := visibleLineNumbers(session.ScreenASCII())
+	if len(live) == 0 {
+		t.Fatalf("no transcript lines on live screen:\n%s", session.ScreenASCII())
+	}
+	liveTop := live[0]
+	t.Logf("live view shows L%04d..L%04d", live[0], live[len(live)-1])
+
+	wheelX, wheelY := centerContentCoords(t, session)
+
+	// Scroll well up into the rewritten history (past the streamed tail and
+	// into the L00xx lines written inside CSI 2J + CSI 3J + DEC 2026 sync).
+	for i := 0; i < 20; i++ {
+		sendWheelToMedusa(t, session, 64, wheelX, wheelY)
+		time.Sleep(80 * time.Millisecond)
+	}
+	time.Sleep(500 * time.Millisecond)
+
+	scrolledScreen := session.ScreenASCII()
+	if strings.Contains(scrolledScreen, "STALE") {
+		t.Errorf("scrolled view leaked stale pre-CSI-3J lines:\n%s", scrolledScreen)
+	}
+	scrolled := visibleLineNumbers(scrolledScreen)
+	if len(scrolled) == 0 {
+		t.Fatalf("no L#### lines after scrolling up:\n%s", scrolledScreen)
+	}
+	t.Logf("after wheel-up shows L%04d..L%04d", scrolled[0], scrolled[len(scrolled)-1])
+	if scrolled[0] >= liveTop {
+		t.Errorf("wheel-up did not scroll into DEC-2026 history: liveTop=L%04d scrolledTop=L%04d", liveTop, scrolled[0])
+	}
+	// Verify continuity (no skipped middle chunk between streamed & rewritten lines).
+	for i := 1; i < len(scrolled); i++ {
+		if scrolled[i] != scrolled[i-1]+1 {
+			t.Errorf("gap in scrolled history between L%04d and L%04d (all=%v)", scrolled[i-1], scrolled[i], scrolled)
+			break
+		}
+	}
+
+	// Scroll back down to the live bottom.
+	for i := 0; i < 30; i++ {
+		sendWheelToMedusa(t, session, 65, wheelX, wheelY)
+		time.Sleep(40 * time.Millisecond)
+	}
+	time.Sleep(500 * time.Millisecond)
+
+	back := visibleLineNumbers(session.ScreenASCII())
+	if len(back) == 0 || back[len(back)-1] != live[len(live)-1] {
+		t.Errorf("wheel-down did not return to live bottom: got %v, want last L%04d", back, live[len(live)-1])
+	}
+}

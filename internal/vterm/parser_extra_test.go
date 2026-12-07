@@ -33,3 +33,24 @@ func TestParserLegacyAltScreen1047(t *testing.T) {
 		t.Errorf("Expected AltScreen to be false after CSI ? 1047 l")
 	}
 }
+
+func TestParserIgnoresKittyKeyboardAndModifyOtherKeys(t *testing.T) {
+	vt := New(40, 6)
+	vt.Write([]byte("row0\r\nrow1\r\nrow2\r\n"))
+	// Kitty keyboard protocol CSI = 5 ; 1 u must not trigger CSI u (restoreCursor)
+	// and xterm modifyOtherKeys CSI > 4 ; 2 m must not alter SGR style.
+	vt.Write([]byte("\x1b[>4;2m\x1b[=5;1u\x1b[Jrow3"))
+
+	if vt.CursorY != 3 {
+		t.Fatalf("CursorY = %d, want 3 (CSI =5;1u corrupted cursor via restoreCursor)", vt.CursorY)
+	}
+	for y, want := range []string{"row0", "row1", "row2", "row3"} {
+		if got := lineText(vt, y); got != want {
+			t.Errorf("row %d = %q, want %q", y, got, want)
+		}
+	}
+	cell := vt.Screen[3][0]
+	if cell.Style.Underline != UnderlineNone || cell.Style.Dim {
+		t.Errorf("CSI >4;2m leaked into SGR style: %+v", cell.Style)
+	}
+}

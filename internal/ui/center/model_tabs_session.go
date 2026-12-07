@@ -163,17 +163,14 @@ func (m *Model) ReattachTabByID(wsID string, tabID TabID) tea.Cmd {
 				Action:      "reattach",
 			}
 		}
-		// Best-effort capture of existing scrollback from the tmux pane.
-		scrollback, _ := tmux.CapturePane(sessionName, opts)
 		return ptyTabReattachResult{
-			WorkspaceID:       string(ws.ID()),
-			TabID:             tabID,
-			Agent:             agent,
-			Rows:              termHeight,
-			Cols:              termWidth,
-			ScrollbackCapture: scrollback,
-			ClaudeSessionID:   claudeSessionID,
-			Fullscreen:        fullscreen,
+			WorkspaceID:     string(ws.ID()),
+			TabID:           tabID,
+			Agent:           agent,
+			Rows:            termHeight,
+			Cols:            termWidth,
+			ClaudeSessionID: claudeSessionID,
+			Fullscreen:      fullscreen,
 		}
 	}
 }
@@ -405,10 +402,6 @@ func (m *Model) addPlaceholderTab(ws *data.Workspace, info data.TabInfo, detache
 		displayName = "Terminal"
 	}
 	term := newThemedVTerm(termWidth, termHeight)
-	// The tmux client this vterm reads from enters the alt screen at attach
-	// whatever the agent does, so scrollback must not be gated on AltScreen.
-	// Frame-painting agents are excluded by AppFullscreen/mouse reporting.
-	term.AllowAltScreenScrollback = true
 	frameRendering := agentPaintsFrames(info.Assistant, info.Fullscreen)
 	term.AppFullscreen = frameRendering
 	tab := &Tab{

@@ -68,3 +68,24 @@ func TestSessionClientCountOfAMissingSessionIsZero(t *testing.T) {
 		t.Fatalf("SessionClientCount(missing) = %d, %v; want 0, nil", n, err)
 	}
 }
+
+func TestCapturePaneHistoryAndLimit(t *testing.T) {
+	opts := privateServer(t)
+	if err := StartDetachedSession("empty", t.TempDir(), "sleep 30", nil, opts, SessionTags{}); err != nil {
+		t.Fatalf("StartDetachedSession: %v", err)
+	}
+	data, err := CapturePane("empty", opts)
+	if err != nil {
+		t.Fatalf("CapturePane(empty): %v", err)
+	}
+	if data != nil {
+		t.Fatalf("CapturePane(empty) = %q, want nil for 0 history lines", data)
+	}
+	gotLimit, err := exec.Command("tmux", "-L", opts.ServerName, "display-message", "-p", "-t", "empty", "#{history_limit}").Output()
+	if err != nil {
+		t.Fatalf("query history_limit: %v", err)
+	}
+	if string(gotLimit) != "10000\n" {
+		t.Fatalf("history_limit = %q, want 10000", string(gotLimit))
+	}
+}

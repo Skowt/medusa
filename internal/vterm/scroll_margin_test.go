@@ -96,3 +96,19 @@ func TestTmuxInsertAboveInputBoxScrollsOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestInteriorScrollRegionDoesNotPushToScrollback(t *testing.T) {
+	v := New(20, 6)
+	v.Write([]byte("hdr\r\na\r\nb\r\nc\r\nd\r\nftr"))
+	// Interior scroll region: 1-indexed rows 2..5 (ScrollTop=1, ScrollBottom=5).
+	v.Write([]byte("\x1b[2;5r\x1b[5;1H\ne\x1b[1;6r"))
+
+	if len(v.Scrollback) != 0 {
+		t.Fatalf("interior scroll region pushed %d lines to scrollback, want 0", len(v.Scrollback))
+	}
+	for y, want := range []string{"hdr", "b", "c", "d", "e", "ftr"} {
+		if got := lineText(v, y); got != want {
+			t.Fatalf("row %d = %q, want %q", y, got, want)
+		}
+	}
+}

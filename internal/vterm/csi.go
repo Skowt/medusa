@@ -13,7 +13,7 @@ func (p *Parser) parseCSI(b byte) {
 	case b == ';':
 		p.pushParam()
 		p.state = stateCSIParam
-	case b == '?', b == '>', b == '!', b == '<':
+	case b == '?', b == '>', b == '!', b == '<', b == '=':
 		p.intermediate = b
 		p.state = stateCSIParam
 	case b >= 0x20 && b <= 0x2f: // Intermediate bytes (e.g. '$')
@@ -165,7 +165,9 @@ func (p *Parser) executeCSI(final byte) {
 		p.vt.clampCursor()
 		p.vt.bumpVersionIfCursorMoved(oldX, oldY)
 	case 'm': // SGR - select graphic rendition
-		p.executeSGR()
+		if p.intermediate == 0 && p.csiIntermediate == 0 {
+			p.executeSGR()
+		}
 	case 'n': // DSR - device status report
 		p.executeDSR()
 	case 'r': // DECSTBM - set scrolling region

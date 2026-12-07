@@ -222,6 +222,14 @@ func (m *Model) handleTabEvent(ev tabEvent) {
 		}
 		tab.mu.Unlock()
 	case tabEventSelectionUpdate:
+		if ev.termY < 0 {
+			tab.mu.Lock()
+			canScroll := tab.Selection.Active && !tab.FrameRendering
+			tab.mu.Unlock()
+			if canScroll {
+				m.syncScrollbackFromTmux(tab)
+			}
+		}
 		tab.mu.Lock()
 		defer tab.mu.Unlock()
 		if !tab.Selection.Active || tab.Terminal == nil {
@@ -320,6 +328,9 @@ func (m *Model) handleTabEvent(ev tabEvent) {
 			}
 		}
 	case tabEventScrollBy:
+		if ev.delta > 0 {
+			m.syncScrollbackFromTmux(tab)
+		}
 		tab.mu.Lock()
 		if tab.Terminal != nil && ev.delta != 0 {
 			tab.Terminal.ScrollView(ev.delta)
@@ -327,6 +338,13 @@ func (m *Model) handleTabEvent(ev tabEvent) {
 		}
 		tab.mu.Unlock()
 	case tabEventSelectionScrollTick:
+		tab.mu.Lock()
+		shouldSync := tab.Selection.Active && tab.selectionGen == ev.gen &&
+			tab.selectionScrollDir > 0 && tab.selectionScrollActive && !tab.FrameRendering
+		tab.mu.Unlock()
+		if shouldSync {
+			m.syncScrollbackFromTmux(tab)
+		}
 		tab.mu.Lock()
 		if !tab.Selection.Active || tab.Terminal == nil || tab.selectionGen != ev.gen || tab.selectionScrollDir == 0 || !tab.selectionScrollActive {
 			tab.selectionScrollActive = false
@@ -353,6 +371,9 @@ func (m *Model) handleTabEvent(ev tabEvent) {
 		}
 		tab.mu.Unlock()
 	case tabEventScrollPage:
+		if ev.scrollPage > 0 {
+			m.syncScrollbackFromTmux(tab)
+		}
 		tab.mu.Lock()
 		if tab.Terminal != nil && ev.scrollPage != 0 {
 			delta := tab.Terminal.Height / 4
@@ -364,6 +385,7 @@ func (m *Model) handleTabEvent(ev tabEvent) {
 		}
 		tab.mu.Unlock()
 	case tabEventScrollToTop:
+		m.syncScrollbackFromTmux(tab)
 		tab.mu.Lock()
 		if tab.Terminal != nil {
 			tab.Terminal.ScrollViewToTop()

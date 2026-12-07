@@ -130,11 +130,67 @@ func (v *VTerm) PrependScrollback(data []byte) {
 	if len(lines) == 0 {
 		return
 	}
+	v.remapCapturedLinks(tmp, lines)
 	newScrollback := make([][]Cell, 0, len(lines)+len(v.Scrollback))
 	newScrollback = append(newScrollback, lines...)
 	newScrollback = append(newScrollback, v.Scrollback...)
 	v.Scrollback = newScrollback
 	v.trimScrollback()
+}
+
+// SetScrollback replaces the scrollback buffer with parsed tmux capture-pane
+// history (empty data clears scrollback) and returns the change in scrollback
+// line count (newLen - oldLen) so callers tracking absolute line numbers can
+// shift their anchors to stay on the same visible rows.
+func (v *VTerm) SetScrollback(data []byte) int {
+	oldLen := len(v.Scrollback)
+	var lines [][]Cell
+	if len(data) > 0 {
+		if tmp := parseCaptureWithSize(data, v.Width, v.Height); tmp != nil {
+			lines = captureLines(data, tmp)
+			v.remapCapturedLinks(tmp, lines)
+		}
+	}
+	if len(lines) > MaxScrollback {
+		lines = lines[len(lines)-MaxScrollback:]
+	}
+	if lines == nil {
+		v.Scrollback = v.Scrollback[:0]
+	} else {
+		v.Scrollback = lines
+	}
+	if v.ViewOffset > len(v.Scrollback) {
+		v.ViewOffset = len(v.Scrollback)
+	}
+	if v.syncActive {
+		v.syncScrollbackLen = len(v.Scrollback)
+	}
+	delta := len(v.Scrollback) - oldLen
+	if delta != 0 {
+		if v.selActive {
+			v.selStartLine += delta
+			v.selEndLine += delta
+			if v.selStartLine < 0 && v.selEndLine < 0 {
+				v.selActive = false
+				v.selRect = false
+			} else {
+				if v.selStartLine < 0 {
+					v.selStartLine = 0
+					v.selStartX = 0
+				}
+				if v.selEndLine < 0 {
+					v.selEndLine = 0
+					v.selEndX = 0
+				}
+			}
+		}
+		v.renderDirtyAll = true
+		v.bumpVersion()
+	} else if len(data) > 0 {
+		v.renderDirtyAll = true
+		v.bumpVersion()
+	}
+	return delta
 }
 
 // isBlankLine returns true if every cell in the line is the default blank cell.

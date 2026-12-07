@@ -133,29 +133,27 @@ func (o agentTabOptions) agentOptions() appPty.AgentOptions {
 }
 
 type ptyTabCreateResult struct {
-	Workspace         *data.Workspace
-	Assistant         string
-	DisplayName       string
-	Agent             *appPty.Agent
-	TabID             TabID
-	Activate          bool
-	Rows              int
-	Cols              int
-	ScrollbackCapture []byte
-	ClaudeSessionID   string
-	Options           agentTabOptions
-	ScriptFullCmd     string // Only set for script tabs; enables in-place Restart.
+	Workspace       *data.Workspace
+	Assistant       string
+	DisplayName     string
+	Agent           *appPty.Agent
+	TabID           TabID
+	Activate        bool
+	Rows            int
+	Cols            int
+	ClaudeSessionID string
+	Options         agentTabOptions
+	ScriptFullCmd   string // Only set for script tabs; enables in-place Restart.
 }
 
 type ptyTabReattachResult struct {
-	WorkspaceID       string
-	TabID             TabID
-	Agent             *appPty.Agent
-	Rows              int
-	Cols              int
-	ScrollbackCapture []byte
-	ClaudeSessionID   string
-	Fullscreen        bool
+	WorkspaceID     string
+	TabID           TabID
+	Agent           *appPty.Agent
+	Rows            int
+	Cols            int
+	ClaudeSessionID string
+	Fullscreen      bool
 }
 
 // agentPaintsFrames reports whether an assistant is launched with a
@@ -244,22 +242,17 @@ func (m *Model) createAgentTabWithSession(assistant string, ws *data.Workspace, 
 
 		logging.Info("Agent created, Terminal=%v", agent.Terminal != nil)
 
-		// Best-effort capture of existing scrollback from the tmux pane.
-		// For newly created sessions this returns empty content (harmless no-op).
-		scrollback, _ := tmux.CapturePane(agent.Session, m.getTmuxOptions())
-
 		return ptyTabCreateResult{
-			Workspace:         ws,
-			Assistant:         assistant,
-			Agent:             agent,
-			TabID:             tabID,
-			DisplayName:       displayName,
-			Activate:          activate,
-			Rows:              termHeight,
-			Cols:              termWidth,
-			ScrollbackCapture: scrollback,
-			ClaudeSessionID:   claudeSessionID,
-			Options:           opts,
+			Workspace:       ws,
+			Assistant:       assistant,
+			Agent:           agent,
+			TabID:           tabID,
+			DisplayName:     displayName,
+			Activate:        activate,
+			Rows:            termHeight,
+			Cols:            termWidth,
+			ClaudeSessionID: claudeSessionID,
+			Options:         opts,
 		}
 	}
 }
@@ -297,15 +290,12 @@ func (m *Model) handlePtyTabCreated(msg ptyTabCreateResult) tea.Cmd {
 		displayName = "Terminal"
 	}
 
-	// Create virtual terminal emulator with scrollback
+	// Create virtual terminal emulator. Scrollback is owned by tmux and pulled
+	// on demand when scrolling up (syncScrollbackFromTmux), so AllowAltScreenScrollback
+	// stays false and tmux attach's alt-screen repaints never pollute vterm.Scrollback.
 	term := newThemedVTerm(cols, rows)
-	// The tmux client this vterm reads from enters the alt screen at attach
-	// whatever the agent does, so scrollback must not be gated on AltScreen.
-	// Frame-painting agents are excluded by AppFullscreen/mouse reporting.
-	term.AllowAltScreenScrollback = true
 	frameRendering := agentPaintsFrames(msg.Assistant, msg.Options.Fullscreen)
 	term.AppFullscreen = frameRendering
-	term.PrependScrollback(msg.ScrollbackCapture)
 
 	// Create tab with unique ID (pre-generated if provided)
 	tabID := msg.TabID

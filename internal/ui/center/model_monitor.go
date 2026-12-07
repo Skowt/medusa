@@ -115,6 +115,7 @@ func (m *Model) HandleMonitorInput(tabID TabID, msg tea.Msg) tea.Cmd {
 					}
 				}
 				{
+					m.syncScrollbackFromTmux(tab)
 					tab.mu.Lock()
 					if tab.Terminal != nil {
 						tab.Terminal.ScrollView(tab.Terminal.Height / 4)
@@ -158,6 +159,7 @@ func (m *Model) HandleMonitorInput(tabID TabID, msg tea.Msg) tea.Cmd {
 					}
 				}
 				{
+					m.syncScrollbackFromTmux(tab)
 					tab.mu.Lock()
 					if tab.Terminal != nil {
 						tab.Terminal.ScrollViewToTop()

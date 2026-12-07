@@ -57,24 +57,15 @@ func (m *Model) updatePtyTabReattachResult(msg ptyTabReattachResult) (*Model, te
 	cols := tm.Width
 	tab.mu.Lock()
 	frameRendering := agentPaintsFrames(tab.Assistant, msg.Fullscreen)
-	createdTerminal := false
 	if tab.Terminal == nil {
 		tab.Terminal = newThemedVTerm(cols, rows)
-		createdTerminal = true
 	} else {
 		// A new tmux client is about to attach to this vterm; what the old
 		// one enabled no longer holds (see SyncAgentFocus).
 		tab.Terminal.ResetClientModes()
 	}
 	if tab.Terminal != nil {
-		// The tmux client this vterm reads from enters the alt screen at attach
-		// whatever the agent does, so scrollback must not be gated on AltScreen.
-		// Frame-painting agents are excluded by AppFullscreen/mouse reporting.
-		tab.Terminal.AllowAltScreenScrollback = true
 		tab.Terminal.AppFullscreen = frameRendering
-		if createdTerminal {
-			tab.Terminal.PrependScrollback(msg.ScrollbackCapture)
-		}
 	}
 	tab.Agent = msg.Agent
 	tab.SessionName = msg.Agent.Session
@@ -276,16 +267,14 @@ func (m *Model) updateTabAutoRestart(msg tabAutoRestart) (*Model, tea.Cmd) {
 			}
 		}
 
-		scrollback, _ := tmux.CapturePane(sessionName, tmuxOpts)
 		return ptyTabReattachResult{
-			WorkspaceID:       string(ws.ID()),
-			TabID:             tabID,
-			Agent:             agent,
-			Rows:              termHeight,
-			Cols:              termWidth,
-			ScrollbackCapture: scrollback,
-			ClaudeSessionID:   claudeSessionID,
-			Fullscreen:        fullscreen,
+			WorkspaceID:     string(ws.ID()),
+			TabID:           tabID,
+			Agent:           agent,
+			Rows:            termHeight,
+			Cols:            termWidth,
+			ClaudeSessionID: claudeSessionID,
+			Fullscreen:      fullscreen,
 		}
 	}
 }

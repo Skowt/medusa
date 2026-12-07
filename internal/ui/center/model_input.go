@@ -221,6 +221,7 @@ func (m *Model) Update(msg tea.Msg) (*Model, tea.Cmd) {
 								return m, nil
 							}
 						}
+						m.syncScrollbackFromTmux(tab)
 						tab.mu.Lock()
 						if tab.Terminal != nil {
 							tab.Terminal.ScrollView(tab.Terminal.Height / 4)

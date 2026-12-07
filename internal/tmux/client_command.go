@@ -12,6 +12,11 @@ import (
 // by terminal name.
 const ClientTerm = "xterm-256color"
 
+// DefaultHistoryLimit is the scrollback depth configured on tmux sessions
+// created by medusa, matching vterm.MaxScrollback so tmux retains the full
+// history medusa can display.
+const DefaultHistoryLimit = 10000
+
 func ClientCommand(sessionName, workDir, command string) string {
 	return ClientCommandWithOptions(sessionName, workDir, command, DefaultOptions())
 }
@@ -30,9 +35,10 @@ func clientCommand(sessionName, workDir, command string, opts Options, tags Sess
 	dir := shellutil.Quote(workDir)
 	cmd := shellutil.Quote(command)
 
-	// Use atomic new-session -Ad: creates if missing, attaches if exists (detaching other clients)
-	create := fmt.Sprintf("%s new-session -Ads %s -c %s sh -lc %s",
-		base, session, dir, cmd)
+	// Set history-limit globally before creating the session so the new pane
+	// inherits it at creation time, then atomically create-or-attach.
+	create := fmt.Sprintf("%s set-option -g history-limit %d \\; new-session -Ads %s -c %s sh -lc %s",
+		base, DefaultHistoryLimit, session, dir, cmd)
 
 	settings := sessionSettings(base, session, opts, tags)
 
@@ -42,35 +48,42 @@ func clientCommand(sessionName, workDir, command string, opts Options, tags Sess
 	return fmt.Sprintf("%s && %s%s", create, settings, attach)
 }
 
-// sessionSettings returns the set-option commands that make a session behave
-// as a medusa tab, each terminated by "; ". It is shared by the attaching
-// client command and by StartDetachedSession, so a session started by the CLI
-// is indistinguishable from one the TUI started.
+// sessionSettings returns the batched tmux set-option command that makes a
+// session behave as a medusa tab, terminated by "; ". Running all options in
+// a single tmux invocation avoids spawning a dozen processes on every attach,
+// and it is shared with StartDetachedSession so CLI-started sessions match
+// TUI-started ones.
 func sessionSettings(base, session string, opts Options, tags SessionTags) string {
-	var settings strings.Builder
-	// Disable tmux prefix for this session only (not global) to make it transparent
-	fmt.Fprintf(&settings, "%s set-option -t %s prefix None 2>/dev/null; ", base, session)
-	fmt.Fprintf(&settings, "%s set-option -t %s prefix2 None 2>/dev/null; ", base, session)
+	cmds := []string{
+		// Disable tmux prefix for this session only (not global) to make it transparent.
+		fmt.Sprintf("set-option -t %s prefix None", session),
+		fmt.Sprintf("set-option -t %s prefix2 None", session),
+	}
 	if opts.HideStatus {
-		fmt.Fprintf(&settings, "%s set-option -t %s status off 2>/dev/null; ", base, session)
+		cmds = append(cmds, fmt.Sprintf("set-option -t %s status off", session))
 	}
 	if tags.Fullscreen {
 		// Fullscreen Claude owns the mouse; tmux must forward events to it.
-		fmt.Fprintf(&settings, "%s set-option -t %s mouse on 2>/dev/null; ", base, session)
+		cmds = append(cmds, fmt.Sprintf("set-option -t %s mouse on", session))
 	} else if opts.DisableMouse {
-		fmt.Fprintf(&settings, "%s set-option -t %s mouse off 2>/dev/null; ", base, session)
+		cmds = append(cmds, fmt.Sprintf("set-option -t %s mouse off", session))
 	}
 	if opts.DefaultTerminal != "" {
-		fmt.Fprintf(&settings, "%s set-option -t %s default-terminal %s 2>/dev/null; ", base, session, shellutil.Quote(opts.DefaultTerminal))
+		cmds = append(cmds, fmt.Sprintf("set-option -t %s default-terminal %s", session, shellutil.Quote(opts.DefaultTerminal)))
 	}
 	// Ensure activity timestamps update for window_activity-based tracking.
-	fmt.Fprintf(&settings, "%s set-option -t %s -w monitor-activity on 2>/dev/null; ", base, session)
-	// Server option: forward terminal focus events so agents (e.g. Claude Code) can track focus.
-	fmt.Fprintf(&settings, "%s set-option -s focus-events on 2>/dev/null; ", base)
-	appendClientFeatures(&settings, base)
-	appendSessionTags(&settings, base, session, tags)
+	cmds = append(cmds, fmt.Sprintf("set-option -t %s -w monitor-activity on", session))
+	// Server options use -q so an older tmux that lacks an option does not
+	// abort the rest of the chain.
+	cmds = append(cmds,
+		"set-option -sq focus-events on",
+		fmt.Sprintf("set-option -sq %s %s",
+			shellutil.Quote(fmt.Sprintf("terminal-features[%d]", clientFeaturesIndex)),
+			shellutil.Quote(clientFeatures)),
+	)
+	cmds = appendSessionTagCmds(cmds, session, tags)
 
-	return settings.String()
+	return fmt.Sprintf("%s %s 2>/dev/null; ", base, strings.Join(cmds, ` \; `))
 }
 
 // clientFeatures is what medusa's vterm -- the terminal this client really
@@ -99,34 +112,30 @@ const clientFeatures = ClientTerm + ":hyperlinks:RGB:usstyle:strikethrough"
 // attached at once, leaving duplicate entries behind.
 const clientFeaturesIndex = 77
 
-func appendClientFeatures(settings *strings.Builder, base string) {
-	fmt.Fprintf(settings, "%s set-option -s %s %s 2>/dev/null; ",
-		base, shellutil.Quote(fmt.Sprintf("terminal-features[%d]", clientFeaturesIndex)), shellutil.Quote(clientFeatures))
-}
-
-func appendSessionTags(settings *strings.Builder, base, session string, tags SessionTags) {
+func appendSessionTagCmds(cmds []string, session string, tags SessionTags) []string {
 	if tags.WorkspaceID == "" && tags.TabID == "" && tags.Type == "" && tags.Assistant == "" && tags.CreatedAt == 0 && !tags.Fullscreen {
-		return
+		return cmds
 	}
-	fmt.Fprintf(settings, "%s set-option -t %s @medusa 1 2>/dev/null; ", base, session)
+	cmds = append(cmds, fmt.Sprintf("set-option -t %s @medusa 1", session))
 	if tags.WorkspaceID != "" {
-		fmt.Fprintf(settings, "%s set-option -t %s @medusa_workspace %s 2>/dev/null; ", base, session, shellutil.Quote(tags.WorkspaceID))
+		cmds = append(cmds, fmt.Sprintf("set-option -t %s @medusa_workspace %s", session, shellutil.Quote(tags.WorkspaceID)))
 	}
 	if tags.TabID != "" {
-		fmt.Fprintf(settings, "%s set-option -t %s @medusa_tab %s 2>/dev/null; ", base, session, shellutil.Quote(tags.TabID))
+		cmds = append(cmds, fmt.Sprintf("set-option -t %s @medusa_tab %s", session, shellutil.Quote(tags.TabID)))
 	}
 	if tags.Type != "" {
-		fmt.Fprintf(settings, "%s set-option -t %s @medusa_type %s 2>/dev/null; ", base, session, shellutil.Quote(tags.Type))
+		cmds = append(cmds, fmt.Sprintf("set-option -t %s @medusa_type %s", session, shellutil.Quote(tags.Type)))
 	}
 	if tags.Assistant != "" {
-		fmt.Fprintf(settings, "%s set-option -t %s @medusa_assistant %s 2>/dev/null; ", base, session, shellutil.Quote(tags.Assistant))
+		cmds = append(cmds, fmt.Sprintf("set-option -t %s @medusa_assistant %s", session, shellutil.Quote(tags.Assistant)))
 	}
 	if tags.CreatedAt != 0 {
-		fmt.Fprintf(settings, "%s set-option -t %s @medusa_created_at %s 2>/dev/null; ", base, session, shellutil.Quote(fmt.Sprintf("%d", tags.CreatedAt)))
+		cmds = append(cmds, fmt.Sprintf("set-option -t %s @medusa_created_at %s", session, shellutil.Quote(fmt.Sprintf("%d", tags.CreatedAt))))
 	}
 	if tags.Fullscreen {
-		fmt.Fprintf(settings, "%s set-option -t %s @medusa_fullscreen 1 2>/dev/null; ", base, session)
+		cmds = append(cmds, fmt.Sprintf("set-option -t %s @medusa_fullscreen 1", session))
 	}
+	return cmds
 }
 
 func tmuxBase(opts Options) string {

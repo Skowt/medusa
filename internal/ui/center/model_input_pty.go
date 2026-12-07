@@ -240,6 +240,13 @@ func (m *Model) updateSelectionScrollTick(msg selectionScrollTick) tea.Cmd {
 		return nil
 	}
 	tab.mu.Lock()
+	shouldSync := tab.Selection.Active && tab.selectionGen == msg.Gen &&
+		tab.selectionScrollDir > 0 && tab.selectionScrollActive && !tab.FrameRendering
+	tab.mu.Unlock()
+	if shouldSync {
+		m.syncScrollbackFromTmux(tab)
+	}
+	tab.mu.Lock()
 	if !tab.Selection.Active || tab.selectionGen != msg.Gen || tab.Terminal == nil || tab.selectionScrollDir == 0 || !tab.selectionScrollActive {
 		tab.selectionScrollActive = false
 		tab.mu.Unlock()

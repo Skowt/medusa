@@ -90,6 +90,7 @@ type Tab struct {
 	lastClickTime         time.Time // for double-click detection
 	lastClickX            int
 	lastClickLine         int
+	lastScrollbackSync    time.Time // rate-limits empty-pane tmux history captures
 
 	ptyTraceFile       *os.File
 	ptyTraceBytes      int
@@ -221,6 +222,8 @@ type Model struct {
 	styles     common.Styles
 	tabHits    []tabHit
 	tmuxConfig tmuxConfig
+	// capturePaneFn overrides tmux.CapturePane in tests.
+	capturePaneFn func(sessionName string) ([]byte, error)
 
 	// Action bar state
 	actionBarHits   []actionBarButton

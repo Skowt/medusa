@@ -192,6 +192,14 @@ func (m *Model) updateMouseMotion(msg tea.MouseMotionMsg) (*Model, tea.Cmd) {
 			return m, common.SafeBatch(cmds...)
 		}
 	}
+	if termY < 0 {
+		tab.mu.Lock()
+		canScroll := tab.Selection.Active && !tab.FrameRendering
+		tab.mu.Unlock()
+		if canScroll {
+			m.syncScrollbackFromTmux(tab)
+		}
+	}
 	tab.mu.Lock()
 	if tab.Selection.Active && tab.Terminal != nil {
 		termWidth := tab.Terminal.Width
@@ -396,6 +404,9 @@ func (m *Model) updateMouseWheel(msg tea.MouseWheelMsg) (*Model, tea.Cmd) {
 			if sent {
 				return m, nil
 			}
+		}
+		if msg.Button == tea.MouseWheelUp {
+			m.syncScrollbackFromTmux(tab)
 		}
 		tab.mu.Lock()
 		if tab.Terminal != nil {

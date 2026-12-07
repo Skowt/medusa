@@ -188,3 +188,48 @@ func TestIsBlankLine(t *testing.T) {
 		t.Error("line with null runes should be blank")
 	}
 }
+
+func TestSetScrollbackReplacesAndRemapsLinksAndSelection(t *testing.T) {
+	vt := New(40, 4)
+	// Seed a hyperlink on the live screen so link ID 1 is already taken in vt.
+	vt.Write([]byte("\x1b]8;;https://live.example\x1b\\live\x1b]8;;\x1b\\\r\nrow1"))
+	// Select "row1" on live screen (currently absLine 1 because scrollback is empty).
+	vt.SetSelection(0, 1, 3, 1, true, false)
+
+	// Replace scrollback with 2 lines containing a distinct OSC 8 hyperlink.
+	delta := vt.SetScrollback([]byte("\x1b]8;;https://hist.example\x1b\\hist\x1b]8;;\x1b\\\nhist2\n"))
+	if delta != 2 {
+		t.Fatalf("SetScrollback delta = %d, want 2", delta)
+	}
+	if len(vt.Scrollback) != 2 {
+		t.Fatalf("scrollback len = %d, want 2", len(vt.Scrollback))
+	}
+	// Hyperlink in scrollback must resolve to hist.example, not live.example.
+	uri, _ := vt.LinkTarget(vt.Scrollback[0][0].Link)
+	if uri != "https://hist.example" {
+		t.Fatalf("scrollback link URI = %q, want https://hist.example", uri)
+	}
+	// Selection anchor must have shifted by +2 so it still selects "row1".
+	if vt.SelStartLine() != 3 || vt.SelEndLine() != 3 {
+		t.Fatalf("selection lines = (%d,%d), want (3,3)", vt.SelStartLine(), vt.SelEndLine())
+	}
+	if got := vt.GetSelectedText(vt.SelStartX(), vt.SelStartLine(), vt.SelEndX(), vt.SelEndLine()); got != "row1" {
+		t.Fatalf("selected text after SetScrollback = %q, want %q", got, "row1")
+	}
+
+	// Empty data clears scrollback cleanly.
+	delta = vt.SetScrollback(nil)
+	if delta != -2 || len(vt.Scrollback) != 0 {
+		t.Fatalf("SetScrollback(nil): delta=%d len=%d, want -2, 0", delta, len(vt.Scrollback))
+	}
+}
+
+func TestSetScrollbackUpdatesSyncScrollbackLen(t *testing.T) {
+	vt := New(20, 3)
+	vt.Write([]byte("\x1b[?2026h")) // open sync region while scrollback is empty
+	vt.SetScrollback([]byte("h1\nh2\n"))
+	_, sbLen := vt.RenderBuffers()
+	if sbLen != 2 {
+		t.Fatalf("RenderBuffers scrollbackLen during active sync = %d, want 2", sbLen)
+	}
+}

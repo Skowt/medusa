@@ -25,8 +25,8 @@ func StartDetachedSession(sessionName, workDir, command string, env []string, op
 	}
 	base := tmuxBase(opts)
 	session := shellutil.Quote(sessionName)
-	create := fmt.Sprintf("%s new-session -ds %s -c %s sh -lc %s",
-		base, session, shellutil.Quote(workDir), shellutil.Quote(command))
+	create := fmt.Sprintf("%s set-option -g history-limit %d \\; new-session -ds %s -c %s sh -lc %s",
+		base, DefaultHistoryLimit, session, shellutil.Quote(workDir), shellutil.Quote(command))
 	// The settings are "; "-separated, so "create && settings" would gate only
 	// the first of them and report the last one's status. Stop on a failed
 	// create instead — a duplicate name must be an error, not a silent no-op.

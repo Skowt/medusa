@@ -1,11 +1,13 @@
 package tmux
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -370,27 +372,45 @@ func KillWorkspaceSessions(workspaceName string, opts Options) error {
 }
 
 // CapturePane captures the scrollback history of a tmux pane (excluding the
-// visible screen area) with ANSI escape codes preserved. Returns nil if the
-// session has no scrollback or does not exist.
+// visible screen area) with ANSI escape codes and OSC 8 hyperlinks preserved.
+// Returns nil if the pane currently has no scrollback history.
 func CapturePane(sessionName string, opts Options) ([]byte, error) {
 	if sessionName == "" {
 		return nil, nil
 	}
-	// -p: output to stdout
-	// -e: include escape sequences (ANSI styling)
-	// -S -: start from beginning of history
-	// -E -1: end at last scrollback line (excludes visible screen)
-	// -t: target session
-	cmd, cancel := tmuxCommand(opts, "capture-pane", "-p", "-e", "-S", "-", "-E", "-1", "-t", sessionName)
+	// Query #{history_size} and capture up to DefaultHistoryLimit lines in a
+	// single tmux IPC round-trip. tmux's `capture-pane -S - -E -1` emits a
+	// single "\n" even when history_size is 0, so checking history_size avoids
+	// fabricating a phantom blank scrollback row on an unoverflowed pane.
+	cmd, cancel := tmuxCommand(opts,
+		"display-message", "-p", "-t", sessionName, "#{history_size}",
+		";",
+		"capture-pane", "-p", "-e", "-S", fmt.Sprintf("-%d", DefaultHistoryLimit), "-E", "-1", "-t", sessionName,
+	)
 	defer cancel()
 	output, err := cmd.Output()
 	if err != nil {
 		return nil, err
 	}
-	if len(output) == 0 {
-		return nil, nil
+	return parseHistoryCapture(output), nil
+}
+
+// parseHistoryCapture splits the leading "#{history_size}\n" header from the
+// capture-pane payload and returns nil when the pane has no scrollback lines.
+func parseHistoryCapture(output []byte) []byte {
+	nl := bytes.IndexByte(output, '\n')
+	if nl < 0 {
+		return nil
 	}
-	return output, nil
+	size, err := strconv.Atoi(strings.TrimSpace(string(output[:nl])))
+	if err != nil || size <= 0 {
+		return nil
+	}
+	rest := output[nl+1:]
+	if len(rest) == 0 {
+		return nil
+	}
+	return rest
 }
 
 func sanitize(value string) string {

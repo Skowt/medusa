@@ -14,8 +14,9 @@ func (v *VTerm) scrollUp(n int) {
 		n = regionHeight
 	}
 
-	// Capture lines to scrollback (skip alt screen unless explicitly enabled)
-	if v.scrollbackEnabled() {
+	// Capture lines to scrollback only when scrolling off the top of the screen
+	// (interior scroll regions with ScrollTop > 0 never push into scrollback).
+	if v.ScrollTop == 0 && v.scrollbackEnabled() {
 		top := v.ScrollTop
 		bottom := top + n
 		if bottom > v.ScrollBottom {

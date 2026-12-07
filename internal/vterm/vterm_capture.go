@@ -59,6 +59,27 @@ func captureLines(data []byte, tmp *VTerm) [][]Cell {
 	return lines
 }
 
+// remapCapturedLinks re-interns any OSC 8 hyperlinks parsed into tmp so that
+// Cell.Link IDs stored on lines point to valid entries in v's link table.
+func (v *VTerm) remapCapturedLinks(tmp *VTerm, lines [][]Cell) {
+	if tmp == nil || len(tmp.links) == 0 {
+		return
+	}
+	remapped := make([]uint32, len(tmp.links)+1)
+	for id := 1; id <= len(tmp.links); id++ {
+		uri, params := tmp.LinkTarget(uint32(id))
+		remapped[id] = v.internLink(uri, params)
+	}
+	for y := range lines {
+		row := lines[y]
+		for x := range row {
+			if id := row[x].Link; id != 0 && int(id) < len(remapped) {
+				row[x].Link = remapped[id]
+			}
+		}
+	}
+}
+
 // trimCaptureTrailingNewline strips a single trailing line terminator
 // (\r\n, \n, or \r) from capture data, so it isn't counted as an extra row.
 func trimCaptureTrailingNewline(data []byte) []byte {
