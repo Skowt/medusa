@@ -63,7 +63,7 @@ func sessionSettings(base, session string, opts Options, tags SessionTags) strin
 		cmds = append(cmds, fmt.Sprintf("set-option -t %s status off", session))
 	}
 	if tags.Fullscreen {
-		// Fullscreen Claude owns the mouse; tmux must forward events to it.
+		// Fullscreen/alt-screen agents own the mouse; tmux must forward events to them.
 		cmds = append(cmds, fmt.Sprintf("set-option -t %s mouse on", session))
 	} else if opts.DisableMouse {
 		cmds = append(cmds, fmt.Sprintf("set-option -t %s mouse off", session))

@@ -38,7 +38,7 @@ func TestStartAgentRecordsATabTheTUICanAdopt(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	started, err := d.StartAgent(ws, Launch{Assistant: AssistantClaude, PermissionMode: "plan", Fullscreen: true}, "secret first prompt")
+	started, err := d.StartAgent(ws, Launch{Assistant: AssistantClaude, PermissionMode: "plan"}, "secret first prompt")
 	if err != nil {
 		t.Fatalf("StartAgent: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestStartAgentCodexHasNoPreassignedSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartAgent: %v", err)
 	}
-	if started.SessionID != "" || started.Tab.CodexSandbox != "read-only" || started.Tab.Fullscreen {
+	if started.SessionID != "" || started.Tab.CodexSandbox != "read-only" || !started.Tab.Fullscreen {
 		t.Fatalf("codex start = %+v", started)
 	}
 }

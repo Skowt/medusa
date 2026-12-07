@@ -14,7 +14,6 @@ func savedUI() config.UISettings {
 		LastAssistant:                AssistantClaude,
 		LastAssistantByProfile:       map[string]string{"Work": AssistantCodex},
 		LastPermissionMode:           "plan",
-		LastFullscreen:               true,
 		LastIsolated:                 true,
 		LastAllowUnsandboxedCommands: true,
 		LastCodexSandbox:             pty.CodexSandboxReadOnly,
@@ -35,7 +34,6 @@ func TestResolveLaunchFallsBackToTheGlobalAssistant(t *testing.T) {
 	want := Launch{
 		Assistant:                AssistantClaude,
 		PermissionMode:           "plan",
-		Fullscreen:               true,
 		Isolated:                 true,
 		AllowUnsandboxedCommands: true,
 	}
@@ -58,9 +56,8 @@ func TestResolveLaunchDefaultsWhenNothingIsSaved(t *testing.T) {
 func TestResolveLaunchOverridesWin(t *testing.T) {
 	got := ResolveLaunch(savedUI(), "Personal", LaunchOverrides{
 		PermissionMode: "acceptEdits",
-		Fullscreen:     boolPtr(false),
 	})
-	if got.PermissionMode != "acceptEdits" || got.Fullscreen {
+	if got.PermissionMode != "acceptEdits" {
 		t.Fatalf("overrides lost: %+v", got)
 	}
 	codex := ResolveLaunch(savedUI(), "Work", LaunchOverrides{

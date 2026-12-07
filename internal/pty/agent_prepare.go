@@ -17,7 +17,7 @@ type PreparedAgent struct {
 	SessionName string
 	Command     string   // agent command, then a reset and a login shell
 	Env         []string // environment for the process that starts the session
-	Fullscreen  bool     // Claude with Fullscreen set; never Codex
+	Fullscreen  bool     // true for agent assistants (Claude, Codex, Gemini) which run in fullscreen/alt-screen mode
 	Config      config.AssistantConfig
 }
 
@@ -96,7 +96,7 @@ func PrepareAgent(cfg *config.Config, ws *data.Workspace, agentType AgentType, s
 		SessionName: sessionName,
 		Command:     fullCommand,
 		Env:         env,
-		Fullscreen:  agentType == AgentClaude && opts.Fullscreen,
+		Fullscreen:  isAgentAssistant(agentType),
 		Config:      assistantCfg,
 	}, nil
 }

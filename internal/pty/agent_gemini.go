@@ -49,6 +49,12 @@ func IsGeminiMode(mode string) bool {
 // state.
 const geminiEnv = "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 AGY_CLI_OSC7501=on AGY_CLI_OSC7501_MESSAGES=brief"
 
+// geminiAltScreenSettings forces agy into its alternate-screen TUI for the
+// session without mutating the profile's settings.json. Inline mode leaves
+// scrollback split between agy, tmux, and Medusa; alternate screen lets agy
+// own its viewport and scrollback cleanly, matching Claude and Codex tabs.
+const geminiAltScreenSettings = `{"altScreenMode":"always"}`
+
 // geminiSessionArgs resumes the conversation a tab last reported, if agy still
 // has it. agy mints its own conversation ids, so a tab learns its id from the
 // SessionStart hook, which fires with the first prompt; before then, or after
@@ -95,6 +101,7 @@ func buildGeminiCommand(command, sessionName, geminiHome, statusWatch string, op
 	if geminiHome != "" {
 		cmd += " --gemini_dir=" + shellutil.Quote(geminiHome)
 	}
+	cmd += " --settings " + shellutil.Quote(geminiAltScreenSettings)
 	if geminiModes[opts.GeminiMode] {
 		cmd += " --mode " + opts.GeminiMode
 	} else if opts.GeminiMode != "" {

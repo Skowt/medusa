@@ -29,12 +29,11 @@ func TestNewTabLaunchFromDialogCodex(t *testing.T) {
 	a := &App{config: testConfig(t)}
 
 	launch := a.newTabLaunchFromDialog(nil, common.DialogResult{
-		ID:             DialogCustomizeTab,
-		Confirmed:      true,
-		SelectValue:    assistantCodex,
-		Select2Value:   "auto",
-		Select3Value:   appPty.CodexSandboxReadOnly,
-		Checkbox3Value: true, // Claude's fullscreen box — absent from this dialog
+		ID:           DialogCustomizeTab,
+		Confirmed:    true,
+		SelectValue:  assistantCodex,
+		Select2Value: "auto",
+		Select3Value: appPty.CodexSandboxReadOnly,
 	})
 
 	if launch.Assistant != assistantCodex {
@@ -47,8 +46,8 @@ func TestNewTabLaunchFromDialogCodex(t *testing.T) {
 		t.Error("auto starting mode did not reach the launch")
 	}
 	// Claude's own fields must stay zero: a Codex tab launched with
-	// PermissionMode or Fullscreen set would pass flags codex rejects.
-	if launch.PermissionMode != "" || launch.Fullscreen || launch.Isolated {
+	// PermissionMode set would pass flags codex rejects.
+	if launch.PermissionMode != "" || launch.Isolated {
 		t.Errorf("Claude settings leaked into a Codex launch: %+v", launch)
 	}
 }
@@ -89,7 +88,6 @@ func TestNewTabLaunchFromDialogClaude(t *testing.T) {
 		Select2Value:   "plan",
 		CheckboxValue:  true,
 		Checkbox2Value: true,
-		Checkbox3Value: true,
 	})
 
 	if launch.Assistant != assistantClaude {
@@ -98,7 +96,7 @@ func TestNewTabLaunchFromDialogClaude(t *testing.T) {
 	if launch.PermissionMode != "plan" {
 		t.Errorf("permission mode = %q, want plan", launch.PermissionMode)
 	}
-	if !launch.Isolated || !launch.AllowUnsandboxedCommands || !launch.Fullscreen {
+	if !launch.Isolated || !launch.AllowUnsandboxedCommands {
 		t.Errorf("Claude checkboxes did not reach the launch: %+v", launch)
 	}
 	if launch.CodexSandbox != "" || launch.CodexAuto {
@@ -186,18 +184,17 @@ func TestNewTabLaunchFromDialogGemini(t *testing.T) {
 	a := &App{config: testConfig(t)}
 
 	launch := a.newTabLaunchFromDialog(nil, common.DialogResult{
-		ID:             DialogCustomizeTab,
-		Confirmed:      true,
-		SelectValue:    assistantGemini,
-		Select2Value:   appPty.GeminiModeAcceptEdits,
-		Select3Value:   appPty.CodexSandboxReadOnly, // Codex's slot — absent from this dialog
-		Checkbox3Value: true,                        // Claude's fullscreen box — likewise
+		ID:           DialogCustomizeTab,
+		Confirmed:    true,
+		SelectValue:  assistantGemini,
+		Select2Value: appPty.GeminiModeAcceptEdits,
+		Select3Value: appPty.CodexSandboxReadOnly, // Codex's slot — absent from this dialog
 	})
 
 	if launch.Assistant != assistantGemini || launch.GeminiMode != appPty.GeminiModeAcceptEdits {
 		t.Errorf("launch = %+v, want gemini in accept-edits", launch)
 	}
-	if launch.PermissionMode != "" || launch.Fullscreen || launch.Isolated || launch.CodexSandbox != "" || launch.CodexAuto {
+	if launch.PermissionMode != "" || launch.Isolated || launch.CodexSandbox != "" || launch.CodexAuto {
 		t.Errorf("another assistant's settings leaked into a Gemini launch: %+v", launch)
 	}
 	if a.config.UI.LastGeminiMode != appPty.GeminiModeAcceptEdits || a.config.UI.LastAssistant != assistantGemini {

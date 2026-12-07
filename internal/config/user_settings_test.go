@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -58,43 +59,20 @@ func TestSaveLoadUISettingsCollapsedGroups(t *testing.T) {
 	}
 }
 
-func TestUISettingsFullscreenDefaultsOn(t *testing.T) {
-	if !defaultUISettings().LastFullscreen {
-		t.Error("LastFullscreen should default to on")
-	}
+func TestUISettingsRemovesLegacyLastFullscreen(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	if !loadUISettings(path).LastFullscreen {
-		t.Error("LastFullscreen should default to on when missing from config")
+	if err := os.WriteFile(path, []byte(`{"ui":{"last_fullscreen":false}}`), 0o644); err != nil {
+		t.Fatalf("write seed config: %v", err)
 	}
-}
-
-// Unticking the box must stick: a stored false is a user decision, not the
-// absence of one.
-func TestUISettingsFullscreenRespectsStoredFalse(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.json")
-
-	in := defaultUISettings()
-	in.LastFullscreen = false // user unticks the box; the dialog saves immediately
-	if err := saveUISettings(path, in); err != nil {
+	if err := saveUISettings(path, defaultUISettings()); err != nil {
 		t.Fatalf("save: %v", err)
 	}
-
-	if loadUISettings(path).LastFullscreen {
-		t.Error("a stored false must survive a reload")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read: %v", err)
 	}
-}
-
-func TestUISettingsFullscreenRoundTrip(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "config.json")
-
-	in := defaultUISettings()
-	in.LastFullscreen = true
-	if err := saveUISettings(path, in); err != nil {
-		t.Fatalf("save: %v", err)
-	}
-
-	if !loadUISettings(path).LastFullscreen {
-		t.Error("LastFullscreen should persist true value")
+	if strings.Contains(string(raw), "last_fullscreen") {
+		t.Errorf("legacy last_fullscreen key should be stripped on save: %s", raw)
 	}
 }
 

@@ -127,7 +127,6 @@ func TestNewUsageConflictsExitTwo(t *testing.T) {
 		{"x", "--gemini-mode", "yolo"},
 		{"x", "--agent", "gpt"},
 		{"x", "--permission-mode", "yolo"},
-		{"x", "--fullscreen", "--no-fullscreen"},
 		{"x", "--prompt-file", big},
 		{"bad name!"},
 	} {

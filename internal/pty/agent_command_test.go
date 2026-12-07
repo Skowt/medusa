@@ -60,7 +60,6 @@ func TestBuildAgentCommandNonClaudeHasNoClaudeFlags(t *testing.T) {
 	got := buildAgentCommand(AgentType("viewer"), "run.sh", "s", "", AgentOptions{
 		ClaudeSessionID: "x",
 		PermissionMode:  "auto",
-		Fullscreen:      true,
 	})
 	for _, unwanted := range []string{"--session-id", "--resume", "--permission-mode", "--enable-auto-mode", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_NO_FLICKER"} {
 		if strings.Contains(got, unwanted) {
@@ -69,24 +68,16 @@ func TestBuildAgentCommandNonClaudeHasNoClaudeFlags(t *testing.T) {
 	}
 }
 
-func TestBuildAgentCommandFullscreenEnvVar(t *testing.T) {
-	on := buildAgentCommand(AgentClaude, "claude", "s", "/cfg", AgentOptions{ClaudeSessionID: "id", Fullscreen: true})
-	if !strings.Contains(on, "CLAUDE_CODE_NO_FLICKER=1") {
-		t.Errorf("fullscreen launch must set CLAUDE_CODE_NO_FLICKER=1: %s", on)
+func TestBuildAgentCommandClaudeAlwaysFullscreen(t *testing.T) {
+	fresh := buildAgentCommand(AgentClaude, "claude", "s", "/cfg", AgentOptions{ClaudeSessionID: "id"})
+	if !strings.Contains(fresh, "CLAUDE_CODE_NO_FLICKER=1") {
+		t.Errorf("fresh Claude launch must set CLAUDE_CODE_NO_FLICKER=1: %s", fresh)
 	}
 	cfg := t.TempDir()
 	writeConversation(t, cfg, "proj", "id")
-	resume := buildAgentCommand(AgentClaude, "claude", "s", cfg, AgentOptions{ClaudeSessionID: "id", Resume: true, Fullscreen: true})
+	resume := buildAgentCommand(AgentClaude, "claude", "s", cfg, AgentOptions{ClaudeSessionID: "id", Resume: true})
 	if !strings.Contains(resume, "CLAUDE_CODE_NO_FLICKER=1") || !strings.Contains(resume, "--resume 'id'") {
 		t.Errorf("fullscreen must apply on resume too: %s", resume)
-	}
-	// A default-mode tab must say 0 rather than leave the var out: Claude's /tui
-	// command persists "tui" in the profile's settings.json, and that setting
-	// wins when the env var is absent — so an omitted var launches fullscreen
-	// for anyone whose profile has ever run /tui fullscreen.
-	off := buildAgentCommand(AgentClaude, "claude", "s", "/cfg", AgentOptions{ClaudeSessionID: "id", Fullscreen: false})
-	if !strings.Contains(off, "CLAUDE_CODE_NO_FLICKER=0") {
-		t.Errorf("default-mode launch must set CLAUDE_CODE_NO_FLICKER=0 to override a persisted tui setting: %s", off)
 	}
 }
 

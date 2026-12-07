@@ -101,7 +101,7 @@ func (m *Model) restartTab(index int) tea.Cmd {
 	// A restart relaunches the tab as it was started, minus anything that
 	// belongs to a different assistant.
 	tabOptions = tabOptions.forAssistant(assistant)
-	fullscreen := tabOptions.Fullscreen
+	fullscreen := isFullscreenAssistant(assistant)
 
 	// A restart does not carry on whatever the agent was doing, so the
 	// activity spinner has to go: Claude Code's Stop hook never fires for the

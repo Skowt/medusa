@@ -8,12 +8,12 @@ import (
 )
 
 func allSetOptions() agentTabOptions {
-	return agentTabOptions{Isolated: true, AllowUnsandboxedCommands: true, PermissionMode: "plan", Fullscreen: true, CodexSandbox: appPty.CodexSandboxReadOnly, CodexAuto: true, GeminiMode: appPty.GeminiModePlan}
+	return agentTabOptions{Isolated: true, AllowUnsandboxedCommands: true, PermissionMode: "plan", CodexSandbox: appPty.CodexSandboxReadOnly, CodexAuto: true, GeminiMode: appPty.GeminiModePlan}
 }
 
 func TestOptionsForCodexDropClaudeSettings(t *testing.T) {
 	got := allSetOptions().forAssistant("codex")
-	if got.PermissionMode != "" || got.Isolated || got.AllowUnsandboxedCommands || got.Fullscreen {
+	if got.PermissionMode != "" || got.Isolated || got.AllowUnsandboxedCommands {
 		t.Errorf("Claude settings survived: %+v", got)
 	}
 	if got.CodexSandbox != appPty.CodexSandboxReadOnly || !got.CodexAuto {
@@ -21,15 +21,16 @@ func TestOptionsForCodexDropClaudeSettings(t *testing.T) {
 	}
 }
 
-func TestCodexInlineModeUsesMedusaScrollback(t *testing.T) {
-	if agentPaintsFrames("codex", false) {
-		t.Fatal("inline Codex must not be treated as a frame renderer")
+func TestAllAssistantsAreFullscreenAndScriptsRemainInline(t *testing.T) {
+	for _, assistant := range []string{"claude", "codex", "gemini"} {
+		if !isFullscreenAssistant(assistant) {
+			t.Errorf("assistant %q must run in fullscreen/alt-screen mode", assistant)
+		}
 	}
-	if agentPaintsFrames("claude", false) {
-		t.Fatal("classic Claude must retain transcript scrollback")
-	}
-	if !agentPaintsFrames("claude", true) {
-		t.Fatal("fullscreen Claude must be a frame renderer")
+	for _, nonAgent := range []string{"script", "vim", "viewer", ""} {
+		if isFullscreenAssistant(nonAgent) {
+			t.Errorf("non-agent %q must stay inline and use Medusa scrollback", nonAgent)
+		}
 	}
 }
 
@@ -38,7 +39,7 @@ func TestOptionsForClaudeDropCodexSettings(t *testing.T) {
 	if got.CodexSandbox != "" || got.CodexAuto || got.GeminiMode != "" {
 		t.Errorf("Codex or Gemini settings survived: %+v", got)
 	}
-	if !got.Fullscreen || got.PermissionMode != "plan" || !got.Isolated {
+	if got.PermissionMode != "plan" || !got.Isolated {
 		t.Errorf("Claude settings were lost: %+v", got)
 	}
 }

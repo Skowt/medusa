@@ -21,10 +21,6 @@ type AgentOptions struct {
 	Isolated                 bool   // Enable Claude's built-in sandbox via --settings
 	AllowUnsandboxedCommands bool   // sandbox.allowUnsandboxedCommands; only used when Isolated is true
 	PermissionMode           string // claude --permission-mode value (acceptEdits, plan, auto, bypassPermissions)
-	// Fullscreen selects Claude's fullscreen TUI renderer via
-	// CLAUDE_CODE_NO_FLICKER (1 on, 0 off) and marks the tmux session
-	// accordingly. It is always passed explicitly: see buildAgentCommand.
-	Fullscreen bool
 	// Cwd is the directory the agent runs in (the tmux pane's start
 	// directory). claudeSessionArgs needs it to tell whether the worktree has
 	// any conversation to continue when the recorded session id has none;
@@ -105,12 +101,10 @@ func buildAgentCommand(agentType AgentType, command, sessionName, profileDir str
 		cmd += " --settings " + shellutil.Quote(config.ClaudeSandboxSettingsJSON(opts.AllowUnsandboxedCommands))
 	}
 	if agentType == AgentClaude {
-		// State the renderer explicitly in both directions. Claude's /tui command
-		// persists the user's choice as "tui" in the profile's settings.json, and
-		// that setting wins whenever the env var is absent — so merely omitting
-		// the var for a default-mode tab would still launch fullscreen once any
-		// session in that profile had ever run /tui fullscreen.
-		cmd = "CLAUDE_CODE_NO_FLICKER=" + noFlickerValue(opts.Fullscreen) + " " + claudeTerminalEnv + " " + cmd
+		// Always launch Claude in its fullscreen renderer so it owns its
+		// viewport and scrollback inside tmux, overriding any persisted tui
+		// setting in the profile's settings.json.
+		cmd = "CLAUDE_CODE_NO_FLICKER=1 " + claudeTerminalEnv + " " + cmd
 	}
 	return cmd + initialPromptArg(opts)
 }
@@ -123,13 +117,6 @@ func initialPromptArg(opts AgentOptions) string {
 	}
 	file := shellutil.Quote(opts.InitialPromptFile)
 	return ` -- "$(cat ` + file + `; rm -f ` + file + `)"`
-}
-
-func noFlickerValue(fullscreen bool) string {
-	if fullscreen {
-		return "1"
-	}
-	return "0"
 }
 
 // GenerateSessionID returns a new random UUID v4 string.
@@ -197,8 +184,8 @@ func (m *AgentManager) CreateAgentWithTags(ws *data.Workspace, agentType AgentTy
 	if err != nil {
 		return nil, err
 	}
-	// Fullscreen mark and the CLAUDE_CODE_NO_FLICKER env var must agree: both
-	// are gated on agentType == AgentClaude, matching buildAgentCommand's gate.
+	// Mark fullscreen agent sessions (Claude, Codex, Gemini) so tmux enables
+	// mouse forwarding for their alternate-screen renderers.
 	tags.Fullscreen = p.Fullscreen
 	termCommand := tmux.ClientCommandWithTags(p.SessionName, ws.Root(), p.Command, tmux.DefaultOptions(), tags)
 	term, err := NewWithSize(termCommand, ws.Root(), p.Env, rows, cols)

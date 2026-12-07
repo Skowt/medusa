@@ -2,7 +2,6 @@ package main
 
 import (
 	"flag"
-	"strconv"
 	"strings"
 )
 
@@ -56,38 +55,4 @@ func flagErrorMessage(err error) string {
 func isBoolFlag(f *flag.Flag) bool {
 	b, ok := f.Value.(interface{ IsBoolFlag() bool })
 	return ok && b.IsBoolFlag()
-}
-
-// optionalBool is a boolean flag that also records whether it was given, so
-// "not passed" can fall back to a saved setting while --x=false overrides it.
-type optionalBool struct {
-	set   bool
-	value bool
-}
-
-func (o *optionalBool) String() string {
-	if o == nil || !o.set {
-		return ""
-	}
-	return strconv.FormatBool(o.value)
-}
-
-func (o *optionalBool) Set(s string) error {
-	v, err := strconv.ParseBool(s)
-	if err != nil {
-		return err
-	}
-	o.set, o.value = true, v
-	return nil
-}
-
-func (o *optionalBool) IsBoolFlag() bool { return true }
-
-// ptr returns the value as a pointer, nil when the flag was not given.
-func (o *optionalBool) ptr() *bool {
-	if !o.set {
-		return nil
-	}
-	v := o.value
-	return &v
 }

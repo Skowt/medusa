@@ -32,7 +32,7 @@ type SessionTags struct {
 	Type        string
 	Assistant   string
 	CreatedAt   int64 // Unix seconds for fresh create/restart; may be zero for reattach.
-	Fullscreen  bool  // Claude fullscreen renderer; enables tmux mouse + writes @medusa_fullscreen.
+	Fullscreen  bool  // Fullscreen/alt-screen agent renderer; enables tmux mouse + writes @medusa_fullscreen.
 }
 
 const tmuxCommandTimeout = 5 * time.Second

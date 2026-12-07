@@ -92,10 +92,9 @@ func buildCodexCommand(command, sessionName, codexHome string, opts AgentOptions
 	if codexHome != "" {
 		cmd = "CODEX_HOME=" + shellutil.Quote(codexHome) + " " + cmd
 	}
-	// Medusa owns scrolling for embedded Codex tabs. --no-alt-screen is Codex's
-	// supported inline mode and keeps its transcript in terminal history instead
-	// of splitting scroll ownership between Codex, tmux, and Medusa.
-	cmd += " " + command + " --no-alt-screen --search"
+	// Codex runs in its native alternate-screen TUI so it owns its viewport
+	// and scrollback inside tmux, matching Claude and Gemini tabs.
+	cmd += " " + command + " --search"
 	if opts.CodexAuto {
 		cmd += " --approve-for-me"
 	}

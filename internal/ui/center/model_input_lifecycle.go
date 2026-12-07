@@ -20,7 +20,6 @@ func (m *Model) updateLaunchAgent(msg messages.LaunchAgent) (*Model, tea.Cmd) {
 		Isolated:                 msg.Isolated,
 		AllowUnsandboxedCommands: msg.AllowUnsandboxedCommands,
 		PermissionMode:           msg.PermissionMode,
-		Fullscreen:               msg.Fullscreen,
 		CodexSandbox:             msg.CodexSandbox,
 		CodexAuto:                msg.CodexAuto,
 		GeminiMode:               msg.GeminiMode,
@@ -56,7 +55,7 @@ func (m *Model) updatePtyTabReattachResult(msg ptyTabReattachResult) (*Model, te
 	rows := tm.Height
 	cols := tm.Width
 	tab.mu.Lock()
-	frameRendering := agentPaintsFrames(tab.Assistant, msg.Fullscreen)
+	fullscreen := msg.Fullscreen || isFullscreenAssistant(tab.Assistant)
 	if tab.Terminal == nil {
 		tab.Terminal = newThemedVTerm(cols, rows)
 	} else {
@@ -65,7 +64,7 @@ func (m *Model) updatePtyTabReattachResult(msg ptyTabReattachResult) (*Model, te
 		tab.Terminal.ResetClientModes()
 	}
 	if tab.Terminal != nil {
-		tab.Terminal.AppFullscreen = frameRendering
+		tab.Terminal.AppFullscreen = fullscreen
 	}
 	tab.Agent = msg.Agent
 	tab.SessionName = msg.Agent.Session
@@ -74,8 +73,8 @@ func (m *Model) updatePtyTabReattachResult(msg ptyTabReattachResult) (*Model, te
 	}
 	tab.Detached = false
 	tab.Running = true
-	tab.Fullscreen = msg.Fullscreen
-	tab.FrameRendering = frameRendering
+	tab.Fullscreen = fullscreen
+	tab.FrameRendering = fullscreen
 	tab.monitorDirty = true
 	tab.autoRestartAttempt = 0
 	tab.mu.Unlock()
@@ -236,7 +235,7 @@ func (m *Model) updateTabAutoRestart(msg tabAutoRestart) (*Model, tea.Cmd) {
 	assistant := tab.Assistant
 	attempt := msg.Attempt
 	tabOptions = tabOptions.forAssistant(assistant)
-	fullscreen := tabOptions.Fullscreen
+	fullscreen := isFullscreenAssistant(assistant)
 
 	logging.Info("Auto-restart attempt %d/%d for tab %s", attempt, tabAutoRestartMax, tabID)
 

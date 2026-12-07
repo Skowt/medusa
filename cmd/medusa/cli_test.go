@@ -126,24 +126,3 @@ func TestDoubleDashEndsFlags(t *testing.T) {
 		t.Fatalf("positional %v, err %v", pos, err)
 	}
 }
-
-func TestOptionalBool(t *testing.T) {
-	parse := func(args ...string) optionalBool {
-		fs := flag.NewFlagSet("x", flag.ContinueOnError)
-		var b optionalBool
-		fs.Var(&b, "fullscreen", "")
-		if err := fs.Parse(args); err != nil {
-			t.Fatal(err)
-		}
-		return b
-	}
-	if b := parse(); b.set {
-		t.Error("absent flag reads as set")
-	}
-	if b := parse("--fullscreen"); !b.set || !b.value {
-		t.Errorf("--fullscreen = %+v", b)
-	}
-	if b := parse("--fullscreen=false"); !b.set || b.value {
-		t.Errorf("--fullscreen=false = %+v", b)
-	}
-}

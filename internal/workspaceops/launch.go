@@ -19,7 +19,6 @@ type Launch struct {
 	Isolated                 bool
 	AllowUnsandboxedCommands bool
 	PermissionMode           string
-	Fullscreen               bool
 	CodexSandbox             string
 	CodexAuto                bool
 	GeminiMode               string
@@ -30,7 +29,6 @@ type Launch struct {
 type LaunchOverrides struct {
 	Assistant      string
 	PermissionMode string
-	Fullscreen     *bool
 	CodexSandbox   string
 	CodexAuto      *bool
 	GeminiMode     string
@@ -69,10 +67,6 @@ func ResolveLaunch(ui config.UISettings, profile string, o LaunchOverrides) Laun
 	l.PermissionMode = DefaultPermissionMode(ui.LastPermissionMode)
 	if o.PermissionMode != "" {
 		l.PermissionMode = o.PermissionMode
-	}
-	l.Fullscreen = ui.LastFullscreen
-	if o.Fullscreen != nil {
-		l.Fullscreen = *o.Fullscreen
 	}
 	return l
 }

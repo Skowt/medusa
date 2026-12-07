@@ -105,7 +105,6 @@ func (m *Model) ReattachTabByID(wsID string, tabID TabID) tea.Cmd {
 	sessionName := tab.SessionName
 	claudeSessionID := tab.ClaudeSessionID
 	scriptFullCmd := tab.ScriptFullCmd
-	fullscreen := tab.Fullscreen
 	tab.mu.Unlock()
 	if !detached {
 		return nil
@@ -117,6 +116,7 @@ func (m *Model) ReattachTabByID(wsID string, tabID TabID) tea.Cmd {
 		sessionName = tmux.SessionName("medusa", tab.Workspace.Name, "1")
 	}
 	assistant := tab.Assistant
+	fullscreen := isFullscreenAssistant(assistant)
 	ws := tab.Workspace
 	opts := m.getTmuxOptions()
 	return func() tea.Msg {
@@ -153,7 +153,7 @@ func (m *Model) ReattachTabByID(wsID string, tabID TabID) tea.Cmd {
 		} else {
 			tags.Type = "agent"
 			tags.Assistant = assistant
-			agent, err = m.agentManager.CreateAgentWithTags(ws, appPty.AgentType(assistant), sessionName, uint16(termHeight), uint16(termWidth), tags, appPty.AgentOptions{Fullscreen: fullscreen})
+			agent, err = m.agentManager.CreateAgentWithTags(ws, appPty.AgentType(assistant), sessionName, uint16(termHeight), uint16(termWidth), tags, appPty.AgentOptions{})
 		}
 		if err != nil {
 			return ptyTabReattachFailed{
@@ -402,8 +402,8 @@ func (m *Model) addPlaceholderTab(ws *data.Workspace, info data.TabInfo, detache
 		displayName = "Terminal"
 	}
 	term := newThemedVTerm(termWidth, termHeight)
-	frameRendering := agentPaintsFrames(info.Assistant, info.Fullscreen)
-	term.AppFullscreen = frameRendering
+	fullscreen := isFullscreenAssistant(info.Assistant)
+	term.AppFullscreen = fullscreen
 	tab := &Tab{
 		ID:                       generateTabID(),
 		Name:                     displayName,
@@ -419,8 +419,8 @@ func (m *Model) addPlaceholderTab(ws *data.Workspace, info data.TabInfo, detache
 		Isolated:                 info.Isolated,
 		AllowUnsandboxedCommands: info.AllowUnsandboxedCommands,
 		PermissionMode:           info.PermissionMode,
-		Fullscreen:               info.Fullscreen,
-		FrameRendering:           frameRendering,
+		Fullscreen:               fullscreen,
+		FrameRendering:           fullscreen,
 		CodexSandbox:             info.CodexSandbox,
 		CodexAuto:                info.CodexAuto,
 		GeminiMode:               info.GeminiMode,

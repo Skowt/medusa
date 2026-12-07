@@ -21,10 +21,9 @@ type newFlags struct {
 	repo, base, group, profile       string
 	fromCurrent, noWorktree, copyIgn bool
 	agent, prompt, promptFile        string
-	noAgent, codexAuto, noFullscreen bool
+	noAgent, codexAuto               bool
 	permissionMode, sandbox          string
 	geminiMode                       string
-	fullscreen                       optionalBool
 	asJSON                           bool
 }
 
@@ -36,7 +35,7 @@ func workspaceNewCommand() *command {
 		long: "Creates a git worktree named <name> (and a branch of the same name) from\n" +
 			"the repo you are in, then starts an agent in it. Agent settings you leave\n" +
 			"out come from what the TUI last used: the assistant last used in the\n" +
-			"profile, and the last permission mode, fullscreen and sandbox choices.\n" +
+			"profile, and the last permission mode and sandbox choices.\n" +
 			"Flags never change those saved settings.",
 		examples: []string{
 			"medusa workspace new fix-login --prompt \"Fix the login redirect loop\"",
@@ -48,7 +47,7 @@ func workspaceNewCommand() *command {
 		bind: bindNewFlags,
 		flagGroups: []flagGroup{
 			{"Where it is created", []string{"repo", "base", "from-current", "no-worktree", "copy-ignored", "group", "profile"}},
-			{"Agent", []string{"agent", "no-agent", "prompt", "prompt-file", "permission-mode", "fullscreen", "no-fullscreen", "sandbox", "codex-auto", "gemini-mode"}},
+			{"Agent", []string{"agent", "no-agent", "prompt", "prompt-file", "permission-mode", "sandbox", "codex-auto", "gemini-mode"}},
 			{"Output", []string{"json"}},
 		},
 	}
@@ -68,8 +67,6 @@ func bindNewFlags(fs *flag.FlagSet) func(c *cliContext, args []string) error {
 	fs.StringVar(&f.prompt, "prompt", "", "first `text` to send the agent")
 	fs.StringVar(&f.promptFile, "prompt-file", "", "read the first prompt from `path` (\"-\" reads stdin)")
 	fs.StringVar(&f.permissionMode, "permission-mode", "", "Claude only: starting `mode` (default, acceptEdits, plan, auto, bypassPermissions)")
-	fs.Var(&f.fullscreen, "fullscreen", "Claude only: use Claude's fullscreen TUI")
-	fs.BoolVar(&f.noFullscreen, "no-fullscreen", false, "Claude only: do not use Claude's fullscreen TUI")
 	fs.StringVar(&f.sandbox, "sandbox", "", "Codex only: sandbox `policy` (read-only, workspace-write, danger-full-access)")
 	fs.BoolVar(&f.codexAuto, "codex-auto", false, "Codex only: let Codex's reviewer approve requests (--approve-for-me)")
 	fs.StringVar(&f.geminiMode, "gemini-mode", "", "Gemini only: agy starting `mode` (auto, accept-edits, plan)")
@@ -147,7 +144,6 @@ func runWorkspaceNew(c *cliContext, f *newFlags, args []string) error {
 	launch := workspaceops.ResolveLaunch(ui, profile, workspaceops.LaunchOverrides{
 		Assistant:      f.agent,
 		PermissionMode: f.permissionMode,
-		Fullscreen:     f.fullscreenOverride(),
 		CodexSandbox:   f.sandbox,
 		CodexAuto:      boolOverride(f.codexAuto),
 		GeminiMode:     f.geminiMode,
@@ -260,8 +256,6 @@ func (f *newFlags) checkConflicts() error {
 		return usagef("--copy-ignored needs a worktree to copy into")
 	case f.prompt != "" && f.promptFile != "":
 		return usagef("--prompt and --prompt-file both set the prompt; use one")
-	case f.fullscreen.set && f.noFullscreen:
-		return usagef("--fullscreen and --no-fullscreen contradict each other")
 	case f.agent != "" && f.agent != workspaceops.AssistantClaude && f.agent != workspaceops.AssistantCodex &&
 		f.agent != workspaceops.AssistantGemini:
 		return usagef("--agent must be claude, codex or gemini, not %q", f.agent)
@@ -273,7 +267,7 @@ func (f *newFlags) checkConflicts() error {
 		return usagef("unknown --gemini-mode %q", f.geminiMode)
 	}
 	if f.noAgent && (f.agent != "" || f.prompt != "" || f.promptFile != "" || f.permissionMode != "" ||
-		f.fullscreen.set || f.noFullscreen || f.sandbox != "" || f.codexAuto || f.geminiMode != "") {
+		f.sandbox != "" || f.codexAuto || f.geminiMode != "") {
 		return usagef("--no-agent cannot be combined with agent flags")
 	}
 	return nil
@@ -283,11 +277,11 @@ func (f *newFlags) checkConflicts() error {
 // runs after the assistant is resolved, so "--sandbox" on a profile whose
 // saved assistant is Claude is caught too.
 func (f *newFlags) checkAssistantFlags(assistant string) error {
-	claudeFlags := f.permissionMode != "" || f.fullscreen.set || f.noFullscreen
+	claudeFlags := f.permissionMode != ""
 	codexFlags := f.sandbox != "" || f.codexAuto
 	geminiFlags := f.geminiMode != ""
 	if assistant != workspaceops.AssistantClaude && claudeFlags {
-		return usagef("--permission-mode and --fullscreen are Claude flags, and the agent is %s", assistant)
+		return usagef("--permission-mode is a Claude flag, and the agent is %s", assistant)
 	}
 	if assistant != workspaceops.AssistantCodex && codexFlags {
 		return usagef("--sandbox and --codex-auto are Codex flags, and the agent is %s", assistant)
@@ -320,14 +314,6 @@ func (f *newFlags) readPrompt(stdin io.Reader) (string, error) {
 		return "", usagef("the prompt is over %d KiB; put the detail in a file in the repo and point the prompt at it", maxPromptBytes/1024)
 	}
 	return prompt, nil
-}
-
-func (f *newFlags) fullscreenOverride() *bool {
-	if f.noFullscreen {
-		v := false
-		return &v
-	}
-	return f.fullscreen.ptr()
 }
 
 func boolOverride(set bool) *bool {

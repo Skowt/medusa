@@ -103,11 +103,14 @@ func TestBuildAgentCommandCodex(t *testing.T) {
 	for _, want := range []string{
 		"CODEX_HOME='" + home + "'",
 		"MEDUSA_SESSION_NAME='medusa-ws-1'",
-		`codex --no-alt-screen --search --approve-for-me`,
+		`codex --search --approve-for-me`,
 	} {
 		if !strings.Contains(cmd, want) {
 			t.Errorf("codex command missing %q: %s", want, cmd)
 		}
+	}
+	if strings.Contains(cmd, "--no-alt-screen") {
+		t.Errorf("codex command must run in alternate-screen mode: %s", cmd)
 	}
 	if strings.Contains(cmd, " --sandbox ") {
 		t.Errorf("Codex Auto cannot be combined with an explicit sandbox: %s", cmd)
@@ -145,13 +148,13 @@ func TestBuildAgentCommandCodexResumeOrder(t *testing.T) {
 		CodexSandbox:    CodexSandboxWorkspace,
 		CodexAuto:       true,
 	})
-	inlineAt := strings.Index(cmd, " --no-alt-screen")
+	searchAt := strings.Index(cmd, " --search")
 	autoAt := strings.Index(cmd, " --approve-for-me")
 	resumeAt := strings.Index(cmd, " resume ")
-	if inlineAt < 0 || autoAt < 0 || resumeAt < 0 {
-		t.Fatalf("want inline mode, automatic approval, and resume in: %s", cmd)
+	if searchAt < 0 || autoAt < 0 || resumeAt < 0 {
+		t.Fatalf("want search, automatic approval, and resume in: %s", cmd)
 	}
-	if inlineAt > autoAt || autoAt > resumeAt {
+	if searchAt > autoAt || autoAt > resumeAt {
 		t.Errorf("global flags must precede resume: %s", cmd)
 	}
 	if strings.Contains(cmd, " --sandbox ") {

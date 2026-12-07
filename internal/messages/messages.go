@@ -303,7 +303,6 @@ type LaunchAgent struct {
 	Isolated                 bool
 	AllowUnsandboxedCommands bool   // only meaningful when Isolated is true
 	PermissionMode           string // claude --permission-mode value (acceptEdits, plan, auto, bypassPermissions)
-	Fullscreen               bool   // run Claude's fullscreen renderer (CLAUDE_CODE_NO_FLICKER=1)
 	CodexSandbox             string // codex --sandbox policy
 	CodexAuto                bool   // codex --approve-for-me
 	GeminiMode               string // agy --mode (auto, accept-edits, plan)

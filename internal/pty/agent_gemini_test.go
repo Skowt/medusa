@@ -32,6 +32,7 @@ func TestBuildGeminiCommandScopesToTheProfile(t *testing.T) {
 		"AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1",
 		"MEDUSA_SESSION_NAME='medusa-ws-1' agy",
 		"--gemini_dir='/p/Work/gemini'",
+		`--settings '{"altScreenMode":"always"}'`,
 		"--mode accept-edits",
 	} {
 		if !strings.Contains(cmd, want) {
@@ -108,16 +109,18 @@ func TestPrepareAgentBuildsTheGeminiLaunch(t *testing.T) {
 	ws := data.NewCheckoutWorkspace("ws", "main", root)
 	ws.Profile = "Work"
 
-	p, err := PrepareAgent(cfg, ws, AgentGemini, "medusa-ws-1", AgentOptions{GeminiMode: GeminiModePlan, Fullscreen: true})
+	p, err := PrepareAgent(cfg, ws, AgentGemini, "medusa-ws-1", AgentOptions{GeminiMode: GeminiModePlan})
 	if err != nil {
 		t.Fatalf("PrepareAgent: %v", err)
 	}
 	home := config.GeminiHomeDir(cfg.Paths.ProfilesRoot, "Work")
-	if !strings.Contains(p.Command, "--gemini_dir='"+home+"'") || !strings.Contains(p.Command, "--mode plan") {
+	if !strings.Contains(p.Command, "--gemini_dir='"+home+"'") ||
+		!strings.Contains(p.Command, `--settings '{"altScreenMode":"always"}'`) ||
+		!strings.Contains(p.Command, "--mode plan") {
 		t.Errorf("command = %s", p.Command)
 	}
-	if p.Fullscreen {
-		t.Error("a Gemini tab was marked fullscreen")
+	if !p.Fullscreen {
+		t.Error("a Gemini tab must be marked fullscreen for altScreenMode=always")
 	}
 	// The worktree is pre-trusted and the hooks are in place before agy starts.
 	settings, err := os.ReadFile(filepath.Join(home, "antigravity-cli", "settings.json"))
@@ -152,6 +155,9 @@ func TestEveryGeminiLaunchKeepsTheSignInPerProfile(t *testing.T) {
 		cmd := buildGeminiCommand("agy", "s", home, "", opts)
 		if !strings.Contains(cmd, "AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 ") {
 			t.Errorf("%s launch reads the shared keychain sign-in: %s", name, cmd)
+		}
+		if !strings.Contains(cmd, `--settings '{"altScreenMode":"always"}'`) {
+			t.Errorf("%s launch missing altScreenMode setting: %s", name, cmd)
 		}
 	}
 }

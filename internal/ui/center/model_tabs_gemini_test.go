@@ -7,8 +7,8 @@ import (
 	appPty "github.com/Skowt/medusa/internal/pty"
 )
 
-// agy takes neither Claude's flags nor Codex's, and Fullscreen in particular
-// would forward the mouse to an inline renderer that never asked for it.
+// agy takes neither Claude's flags nor Codex's, and runs permanently in
+// alternate-screen mode.
 func TestOptionsForGeminiKeepOnlyItsMode(t *testing.T) {
 	opts := allSetOptions()
 	opts.LaunchSessionName = "medusa-old"
@@ -17,8 +17,8 @@ func TestOptionsForGeminiKeepOnlyItsMode(t *testing.T) {
 	if got != want {
 		t.Errorf("forAssistant(gemini) = %+v, want %+v", got, want)
 	}
-	if agentPaintsFrames("gemini", got.Fullscreen) {
-		t.Error("inline Gemini must use medusa's scrollback")
+	if !isFullscreenAssistant("gemini") {
+		t.Error("Gemini must run in fullscreen/alt-screen mode")
 	}
 }
 

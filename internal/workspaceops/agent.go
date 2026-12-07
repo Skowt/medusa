@@ -63,7 +63,6 @@ func (d Deps) StartAgent(ws *data.Workspace, l Launch, prompt string) (StartedAg
 		opts.Isolated = l.Isolated
 		opts.AllowUnsandboxedCommands = l.AllowUnsandboxedCommands
 		opts.PermissionMode = l.PermissionMode
-		opts.Fullscreen = l.Fullscreen
 	case pty.AgentCodex:
 		// Codex mints its own session id and reports it on SessionStart.
 		opts.CodexSandbox = l.CodexSandbox

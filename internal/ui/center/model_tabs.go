@@ -45,14 +45,12 @@ func nextAssistantName(assistant string, tabs []*Tab) string {
 }
 
 // agentTabOptions carries the per-tab launch settings from the New Tab dialog
-// (or a restore) down to the agent. Claude reads the sandbox/permission/
-// fullscreen fields, Codex the codex ones and Gemini its mode; each ignores
-// the others'.
+// (or a restore) down to the agent. Claude reads the sandbox/permission fields,
+// Codex the codex ones and Gemini its mode; each ignores the others'.
 type agentTabOptions struct {
 	Isolated                 bool
 	AllowUnsandboxedCommands bool
 	PermissionMode           string
-	Fullscreen               bool
 	CodexSandbox             string
 	CodexAuto                bool
 	GeminiMode               string
@@ -69,7 +67,6 @@ func agentTabOptionsFromTab(tab *Tab) agentTabOptions {
 		Isolated:                 tab.Isolated,
 		AllowUnsandboxedCommands: tab.AllowUnsandboxedCommands,
 		PermissionMode:           tab.PermissionMode,
-		Fullscreen:               tab.Fullscreen,
 		CodexSandbox:             tab.CodexSandbox,
 		CodexAuto:                tab.CodexAuto,
 		GeminiMode:               tab.GeminiMode,
@@ -83,7 +80,6 @@ func agentTabOptionsFromTabInfo(info data.TabInfo) agentTabOptions {
 		Isolated:                 info.Isolated,
 		AllowUnsandboxedCommands: info.AllowUnsandboxedCommands,
 		PermissionMode:           info.PermissionMode,
-		Fullscreen:               info.Fullscreen,
 		CodexSandbox:             info.CodexSandbox,
 		CodexAuto:                info.CodexAuto,
 		GeminiMode:               info.GeminiMode,
@@ -92,9 +88,7 @@ func agentTabOptionsFromTabInfo(info data.TabInfo) agentTabOptions {
 }
 
 // forAssistant drops the settings that belong to another assistant, so a tab
-// can never be launched with flags its agent does not take. Fullscreen is the
-// one that matters most: Fullscreen means Claude's renderer plus unconditional
-// mouse forwarding, while Codex and Gemini render inline.
+// can never be launched with flags its agent does not take.
 func (o agentTabOptions) forAssistant(assistant string) agentTabOptions {
 	switch appPty.AgentType(assistant) {
 	case appPty.AgentCodex:
@@ -113,7 +107,6 @@ func (o agentTabOptions) forAssistant(assistant string) agentTabOptions {
 		Isolated:                 o.Isolated,
 		AllowUnsandboxedCommands: o.AllowUnsandboxedCommands,
 		PermissionMode:           o.PermissionMode,
-		Fullscreen:               o.Fullscreen && appPty.AgentType(assistant) == appPty.AgentClaude,
 		LaunchSessionName:        o.LaunchSessionName,
 	}
 }
@@ -125,7 +118,6 @@ func (o agentTabOptions) agentOptions() appPty.AgentOptions {
 		Isolated:                 o.Isolated,
 		AllowUnsandboxedCommands: o.AllowUnsandboxedCommands,
 		PermissionMode:           o.PermissionMode,
-		Fullscreen:               o.Fullscreen,
 		CodexSandbox:             o.CodexSandbox,
 		CodexAuto:                o.CodexAuto,
 		GeminiMode:               o.GeminiMode,
@@ -156,11 +148,16 @@ type ptyTabReattachResult struct {
 	Fullscreen      bool
 }
 
-// agentPaintsFrames reports whether an assistant is launched with a
-// frame-oriented renderer. Claude does so only in fullscreen mode; Codex is
-// always forced into its alternate-screen renderer by buildCodexCommand.
-func agentPaintsFrames(_ string, fullscreen bool) bool {
-	return fullscreen
+// isFullscreenAssistant reports whether an assistant launches in alternate-screen /
+// fullscreen TUI mode and owns its own scrollback and mouse input. All three
+// AI assistants (Claude, Codex, Gemini/agy) run permanently in fullscreen mode;
+// script and viewer tabs remain inline and use Medusa's tmux-backed scrollback.
+func isFullscreenAssistant(assistant string) bool {
+	switch appPty.AgentType(assistant) {
+	case appPty.AgentClaude, appPty.AgentCodex, appPty.AgentGemini:
+		return true
+	}
+	return false
 }
 
 type ptyTabReattachFailed struct {
@@ -294,8 +291,8 @@ func (m *Model) handlePtyTabCreated(msg ptyTabCreateResult) tea.Cmd {
 	// on demand when scrolling up (syncScrollbackFromTmux), so AllowAltScreenScrollback
 	// stays false and tmux attach's alt-screen repaints never pollute vterm.Scrollback.
 	term := newThemedVTerm(cols, rows)
-	frameRendering := agentPaintsFrames(msg.Assistant, msg.Options.Fullscreen)
-	term.AppFullscreen = frameRendering
+	fullscreen := isFullscreenAssistant(msg.Assistant)
+	term.AppFullscreen = fullscreen
 
 	// Create tab with unique ID (pre-generated if provided)
 	tabID := msg.TabID
@@ -317,8 +314,8 @@ func (m *Model) handlePtyTabCreated(msg ptyTabCreateResult) tea.Cmd {
 		Isolated:                 msg.Options.Isolated,
 		AllowUnsandboxedCommands: msg.Options.AllowUnsandboxedCommands,
 		PermissionMode:           msg.Options.PermissionMode,
-		Fullscreen:               msg.Options.Fullscreen,
-		FrameRendering:           frameRendering,
+		Fullscreen:               fullscreen,
+		FrameRendering:           fullscreen,
 		CodexSandbox:             msg.Options.CodexSandbox,
 		CodexAuto:                msg.Options.CodexAuto,
 		GeminiMode:               msg.Options.GeminiMode,

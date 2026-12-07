@@ -44,7 +44,6 @@ func TestPrepareAgentBuildsTheFullClaudeLaunch(t *testing.T) {
 
 	p, err := PrepareAgent(cfg, ws, AgentClaude, "medusa-ws-1", AgentOptions{
 		ClaudeSessionID:   "sess-1",
-		Fullscreen:        true,
 		InitialPromptFile: "/tmp/p",
 	})
 	if err != nil {
@@ -70,16 +69,16 @@ func TestPrepareAgentBuildsTheFullClaudeLaunch(t *testing.T) {
 	}
 }
 
-func TestPrepareAgentNeverMarksCodexFullscreen(t *testing.T) {
+func TestPrepareAgentMarksCodexFullscreen(t *testing.T) {
 	cfg := prepareTestConfig(t)
 	ws := data.NewCheckoutWorkspace("ws", "main", t.TempDir())
 	ws.Profile = "Work"
-	p, err := PrepareAgent(cfg, ws, AgentCodex, "s", AgentOptions{Fullscreen: true})
+	p, err := PrepareAgent(cfg, ws, AgentCodex, "s", AgentOptions{})
 	if err != nil {
 		t.Fatalf("PrepareAgent: %v", err)
 	}
-	if p.Fullscreen {
-		t.Fatal("a Codex tab was marked fullscreen")
+	if !p.Fullscreen {
+		t.Fatal("a Codex tab must be marked fullscreen for alternate-screen mode")
 	}
 }
 
